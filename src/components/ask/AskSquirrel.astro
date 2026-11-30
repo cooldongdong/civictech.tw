@@ -599,6 +599,7 @@ const examples = [
     log.scrollTop = log.scrollHeight;
 
     let message: string | undefined;
+    let draft: HTMLElement | undefined; // 邊收邊顯示的那一則；失敗時要一起拿掉
     try {
       const token = await getToken();
       if (!token) throw new Error("沒有通過機器人驗證，請重新整理頁面再問一次。");
@@ -610,14 +611,55 @@ const examples = [
           messages: turns.slice(-MAX_TURNS * 2).map(({ role, content }) => ({ role, content })),
         }),
       });
-      const out = await res.json().catch(() => ({ ok: false }));
-      if (!out.ok) throw new Error(out.message ?? "松鼠一時想不起來，請再問一次。");
-      turns.push({ role: "assistant", content: out.answer });
+      // 開始串流前的錯誤（驗證、問題太長、額度）後端照舊回 JSON
+      if (!res.ok || !res.body || !(res.headers.get("Content-Type") ?? "").includes("ndjson")) {
+        const out = await res.json().catch(() => ({ ok: false }));
+        throw new Error(out.message ?? "松鼠一時想不起來，請再問一次。");
+      }
+
+      let text = "";
+      let painted = 0;
+      let answer: string | undefined;
+      // 跟著新字往下捲，但不捲過這則回答的開頭：長回答先讓人從第一行讀起
+      const follow = (el: HTMLElement) => {
+        log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, el.offsetTop - log.offsetTop - 8);
+      };
+      const paint = () => {
+        painted = 0;
+        if (!draft) {
+          thinking.remove();
+          draft = document.createElement("div");
+          draft.className = "ask-msg bot";
+          log.append(draft);
+        }
+        draft.innerHTML = md(text);
+        fixLinks(draft);
+        follow(draft);
+      };
+
+      for await (const ev of ndjson(res.body)) {
+        if (ev.type === "found") {
+          thinking.innerHTML = `找到 ${Number(ev.n) || 0} 筆資料，整理中<span>.</span><span>.</span><span>.</span>`;
+        } else if (ev.type === "delta") {
+          text += String(ev.text ?? "");
+          // 一個 frame 最多重畫一次：字來得很密時不要每一小段都重排版
+          if (!painted) painted = requestAnimationFrame(paint);
+        } else if (ev.type === "done") {
+          answer = String(ev.answer ?? "");
+        } else if (ev.type === "error") {
+          throw new Error(String(ev.message ?? "松鼠一時想不起來，請再問一次。"));
+        }
+      }
+      if (painted) cancelAnimationFrame(painted);
+      if (!answer) throw new Error("松鼠一時想不起來，請再問一次。");
+
+      // 定稿：後端拆掉了編造的站內連結，用它取代逐字版，存進對話紀錄的也是它
+      turns.push({ role: "assistant", content: answer });
       save();
       thinking.remove();
+      draft?.remove();
       const el = addMsg(turns.at(-1)!);
-      // 回答通常比畫面長：捲到回答的開頭，而不是最底下
-      log.scrollTop = el.offsetTop - log.offsetTop - 8;
+      follow(el);
     } catch (e) {
       message = e instanceof Error && e.message !== "turnstile" ? e.message : "連不上松鼠，請檢查網路再試一次。";
     } finally {
@@ -625,10 +667,11 @@ const examples = [
       send.disabled = false;
     }
     if (message) {
-      // 失敗的那一題不留在對話裡，放回輸入框讓人可以直接再送一次
+      // 失敗的那一題不留在對話裡，放回輸入框讓人可以直接再送一次；寫到一半的回答也一起拿掉
       turns.pop();
       save();
       thinking.remove();
+      draft?.remove();
       log.lastElementChild?.remove();
       const err = document.createElement("div");
       err.className = "ask-msg bot error";
@@ -638,6 +681,25 @@ const examples = [
       autosize();
       log.scrollTop = log.scrollHeight;
     }
+  }
+
+  /** 後端一行一個 JSON（見 functions/api/ask.ts 檔頭）。一行還沒收完就先留著，等下一段接上 */
+  async function* ndjson(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<string, unknown>> {
+    const reader = body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (line) yield JSON.parse(line);
+      }
+      if (done) break;
+    }
+    if (buf.trim()) yield JSON.parse(buf);
   }
 
   function autosize() {
