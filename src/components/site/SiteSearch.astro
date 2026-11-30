@@ -218,10 +218,19 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     font-weight: 600;
   }
   .ss-body :global(.ss-more) {
-    margin: 0.1rem 0.75rem 0.4rem;
-    font-size: 0.75rem;
-    color: var(--ink-muted);
+    display: block;
+    margin: 0.1rem 0 0.4rem;
+    padding: 0.45rem 0.75rem;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
   }
+  .ss-body :global(.ss-more:hover),
+  .ss-body :global(.ss-more[aria-selected="true"]) { background: var(--accent-soft); }
   .ss-body :global(.ss-empty) {
     padding: 1.5rem 0.75rem;
     font-size: 0.9rem;
@@ -276,7 +285,9 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   };
   type Hit = { url: string; excerpt: string; meta: { title?: string; category?: string } };
 
+  // 先列幾筆就好，面板才放得下兩組；其餘按「顯示其餘」再一批一批載（每筆都要多抓一個片段檔）
   const PER_GROUP = { project: 6, guide: 3 };
+  const MORE_BATCH = 20;
   const GROUPS = [
     { kind: "project", label: "專案" },
     { kind: "guide", label: "行動指引" },
@@ -306,9 +317,12 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   // 只有最後一次打的字算數：打字很快時，慢回來的舊結果不能蓋掉新的
   let seq = 0;
   let active = -1;
+  // 這次搜尋還沒列出來的結果，按「顯示其餘」時從這裡接著載
+  type Result = { data(): Promise<Hit> };
+  let rest = new Map<string, Result[]>();
 
   function options() {
-    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-search-ask]")].filter(
+    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-more], [data-search-ask]")].filter(
       (el) => el.offsetParent !== null,
     );
   }
@@ -349,29 +363,54 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
         const r = await pf.search(q, { filters: { kind: g.kind } });
         const all = r?.results ?? [];
         const hits = await Promise.all(all.slice(0, PER_GROUP[g.kind]).map((x) => x.data()));
-        return { ...g, total: all.length, hits };
+        return { ...g, total: all.length, hits, rest: all.slice(PER_GROUP[g.kind]) };
       }),
     );
     if (my !== seq) return;
+    rest = new Map(groups.map((g) => [g.kind, g.rest]));
 
     const html = groups
       .filter((g) => g.hits.length)
       .map(
         (g) => `
         <p class="ss-group">${g.label} <span class="num">${g.total}</span></p>
-        <ul>${g.hits
-          .map(
-            (h) => `<li><a class="ss-item" href="${esc(cleanUrl(h.url))}">
-              <span class="ss-title"><span>${esc(h.meta.title ?? "")}</span>${h.meta.category ? `<span class="ss-cat">${esc(h.meta.category)}</span>` : ""}</span>
-              <span class="ss-excerpt">${h.excerpt}</span>
-            </a></li>`,
-          )
-          .join("")}</ul>
-        ${g.total > g.hits.length ? `<p class="ss-more">還有 ${g.total - g.hits.length} 筆，換個更精確的關鍵字試試</p>` : ""}`,
+        <ul data-group="${g.kind}">${g.hits.map(item).join("")}</ul>
+        ${g.rest.length ? moreButton(g.kind, g.rest.length) : ""}`,
       )
       .join("");
     results.innerHTML = html || `<p class="ss-empty m-0">找不到「${esc(q)}」。換個說法，或問問黑客松鼠？</p>`;
     setActive(0);
+  }
+
+  function item(h: Hit) {
+    return `<li><a class="ss-item" href="${esc(cleanUrl(h.url))}">
+      <span class="ss-title"><span>${esc(h.meta.title ?? "")}</span>${h.meta.category ? `<span class="ss-cat">${esc(h.meta.category)}</span>` : ""}</span>
+      <span class="ss-excerpt">${h.excerpt}</span>
+    </a></li>`;
+  }
+  function moreButton(kind: string, n: number) {
+    return `<button type="button" class="ss-more" data-more="${kind}">顯示其餘 ${n} 筆</button>`;
+  }
+
+  async function showMore(btn: HTMLElement) {
+    const kind = btn.dataset.more!;
+    const list = results.querySelector<HTMLElement>(`ul[data-group="${kind}"]`);
+    const left = rest.get(kind) ?? [];
+    if (!list || !left.length) return;
+    const my = seq;
+    btn.textContent = "載入中…";
+    const batch = left.slice(0, MORE_BATCH);
+    const hits = await Promise.all(batch.map((x) => x.data()));
+    if (my !== seq) return; // 等的時候又改了字，這批作廢
+    const before = list.children.length;
+    list.insertAdjacentHTML("beforeend", hits.map(item).join(""));
+    const remaining = left.slice(MORE_BATCH);
+    rest.set(kind, remaining);
+    if (remaining.length) btn.textContent = `顯示其餘 ${remaining.length} 筆`;
+    else btn.remove();
+    // 焦點接在新載入的第一筆，鍵盤使用者不用從頭再按下來
+    const first = list.children[before]?.querySelector<HTMLElement>(".ss-item");
+    if (first) setActive(options().indexOf(first));
   }
 
   function open() {
@@ -413,10 +452,15 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     }
   });
   results.addEventListener("mousemove", (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item");
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item, [data-more]");
     if (el) setActive(options().indexOf(el));
   });
   results.addEventListener("click", (e) => {
+    const more = (e.target as HTMLElement).closest<HTMLElement>("[data-more]");
+    if (more) {
+      showMore(more);
+      return;
+    }
     const t = (e.target as HTMLElement).closest<HTMLElement>("[data-search-try]");
     if (!t) return;
     input.value = t.textContent ?? "";
