@@ -182,6 +182,18 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   .ss-tab:disabled { opacity: 0.4; cursor: default; }
   .ss-tab .num { font-weight: 400; color: var(--ink-muted); }
 
+  @supports not (scrollbar-color: auto) {
+    .ss-body::-webkit-scrollbar { width: 10px; }
+    .ss-body::-webkit-scrollbar-track { background: transparent; }
+    .ss-body::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-clip: padding-box;
+    }
+  }
+  .ss-body:hover { scrollbar-color: var(--ink-muted) transparent; }
+
   /* 查詢中：已有結果時舊結果變淡＋這條細進度條；還沒有結果時結果區放骨架（見 script 的 SKELETON） */
   .ss-progress {
     position: relative;
@@ -237,6 +249,11 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   .ss-body {
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* 原生捲軸的灰軌道和框線在圓角面板裡很突兀：改成細、圓頭、軌道透明，顏色跟著主題。
+       gutter 固定，結果從少變多、捲軸出現時內容不會左右跳 */
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-gutter: stable;
     padding: 0.5rem;
   }
   .ss-hint {
