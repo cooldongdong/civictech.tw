@@ -57,6 +57,8 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       <button type="button" role="tab" class="ss-tab" data-tab="guide" aria-selected="false">行動指引 <span class="num" data-count></span></button>
     </div>
 
+    <div class="ss-progress" data-search-progress aria-hidden="true"></div>
+
     <div id="ss-results" class="ss-body" data-search-results aria-live="polite">
       <div class="ss-hint" data-search-hint>
         <p class="m-0">在 <span class="num">{total}</span> 個專案與行動指引裡找，打字就有結果。</p>
@@ -180,6 +182,58 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   .ss-tab:disabled { opacity: 0.4; cursor: default; }
   .ss-tab .num { font-weight: 400; color: var(--ink-muted); }
 
+  /* 查詢中：已有結果時舊結果變淡＋這條細進度條；還沒有結果時結果區放骨架（見 script 的 SKELETON） */
+  .ss-progress {
+    position: relative;
+    height: 2px;
+    margin-bottom: -2px;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .ss-box.is-loading .ss-progress { visibility: visible; }
+  .ss-progress::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    background: var(--accent);
+    animation: ss-progress 0.9s ease-in-out infinite;
+  }
+  @keyframes ss-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(290%); }
+  }
+  .ss-box.is-loading .ss-body :global(ul) {
+    opacity: 0.45;
+    transition: opacity 0.15s ease;
+  }
+
+  .ss-body :global(.ss-skel) { padding: 0.25rem 0; }
+  .ss-body :global(.ss-skel-item) {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.8rem 0.75rem;
+  }
+  .ss-body :global(.ss-skel-line) {
+    display: block;
+    height: 0.8rem;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--line) 50%, var(--surface-2) 100%);
+    background-size: 200% 100%;
+    animation: ss-shimmer 1.2s ease-in-out infinite;
+  }
+  .ss-body :global(.ss-skel-line.t) { width: 42%; height: 1rem; }
+  .ss-body :global(.ss-skel-line.a) { width: 92%; }
+  .ss-body :global(.ss-skel-line.b) { width: 68%; }
+  @keyframes ss-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-progress::after { animation: none; width: 100%; opacity: 0.5; }
+    .ss-body :global(.ss-skel-line) { animation: none; }
+  }
+
   .ss-body {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -265,13 +319,6 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   }
   .ss-body :global(.ss-more:hover),
   .ss-body :global(.ss-more[aria-selected="true"]) { background: var(--accent-soft); }
-  .ss-body :global(.ss-loading) {
-    margin: 0;
-    padding: 0.75rem;
-    font-size: 0.8rem;
-    color: var(--ink-muted);
-    text-align: center;
-  }
   .ss-body :global(.ss-empty) {
     padding: 1.5rem 0.75rem;
     font-size: 0.9rem;
@@ -367,6 +414,26 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   let found = new Map<Kind, { all: Result[]; hits: Hit[] }>();
   let tab: Tab = "all";
 
+  // 查得快（多半是索引已經載過）就不顯示，免得每打一個字閃一下；超過這個時間才讓人看到「在查」
+  const LOADING_DELAY = 120;
+  const box = dialog.querySelector<HTMLElement>(".ss-box")!;
+  const skelItem = `<div class="ss-skel-item"><span class="ss-skel-line t"></span><span class="ss-skel-line a"></span><span class="ss-skel-line b"></span></div>`;
+  const SKELETON = (n: number) => `<div class="ss-skel" aria-hidden="true">${skelItem.repeat(n)}</div><span class="sr-only">搜尋中…</span>`;
+  let loadingTimer: number | undefined;
+  function startLoading(my: number) {
+    clearTimeout(loadingTimer);
+    loadingTimer = window.setTimeout(() => {
+      if (my !== seq) return;
+      box.classList.add("is-loading");
+      // 畫面上還沒有任何結果（第一次搜、或上一次是空的）：放骨架；有結果就留著、只變淡
+      if (!results.querySelector(".ss-item")) results.innerHTML = SKELETON(3);
+    }, LOADING_DELAY);
+  }
+  function stopLoading() {
+    clearTimeout(loadingTimer);
+    box.classList.remove("is-loading");
+  }
+
   function options() {
     return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-tab-go], [data-search-ask]")].filter(
       (el) => el.offsetParent !== null,
@@ -394,14 +461,17 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     foot.hidden = !q;
     askQ.textContent = q;
     if (!q) {
+      stopLoading();
       tabs.hidden = true;
       results.replaceChildren(hint);
       active = -1;
       return;
     }
+    startLoading(my);
     const pf = await loadPagefind();
     if (my !== seq) return;
     if (!pf) {
+      stopLoading();
       results.innerHTML = `<p class="ss-empty m-0">搜尋索引還沒準備好（本機開發模式沒有索引，要 build 後才能用）。</p>`;
       return;
     }
@@ -461,8 +531,9 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       }).join("");
     } else {
       const f = found.get(tab)!;
-      html = `<ul data-list>${f.hits.map(item).join("")}</ul>${f.hits.length < f.all.length ? `<p class="ss-loading" data-sentinel>載入中…</p>` : ""}`;
+      html = `<ul data-list>${f.hits.map(item).join("")}</ul>${f.hits.length < f.all.length ? `<div data-sentinel>${SKELETON(2)}</div>` : ""}`;
     }
+    stopLoading();
     results.innerHTML = html || `<p class="ss-empty m-0">找不到「${q}」。換個說法，或問問黑客松鼠？</p>`;
     results.scrollTop = 0;
     setActive(0);
@@ -500,6 +571,7 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   async function setTab(next: Tab) {
     if (next === tab || !found.size) return;
     tab = next;
+    startLoading(seq);
     await render(seq);
   }
 
