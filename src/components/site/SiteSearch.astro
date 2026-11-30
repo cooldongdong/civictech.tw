@@ -50,6 +50,13 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       </button>
     </div>
 
+    <!-- 「全部」各類列前幾筆；點某一類只看那一類，捲到底自動多載。筆數由 script 填 -->
+    <div class="ss-tabs" role="tablist" aria-label="結果類型" data-search-tabs hidden>
+      <button type="button" role="tab" class="ss-tab" data-tab="all" aria-selected="true">全部</button>
+      <button type="button" role="tab" class="ss-tab" data-tab="project" aria-selected="false">專案 <span class="num" data-count></span></button>
+      <button type="button" role="tab" class="ss-tab" data-tab="guide" aria-selected="false">行動指引 <span class="num" data-count></span></button>
+    </div>
+
     <div id="ss-results" class="ss-body" data-search-results aria-live="polite">
       <div class="ss-hint" data-search-hint>
         <p class="m-0">在 <span class="num">{total}</span> 個專案與行動指引裡找，打字就有結果。</p>
@@ -146,6 +153,33 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     font-size: 0.7rem;
   }
 
+  .ss-tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .ss-tabs[hidden] { display: none; }
+  .ss-tab {
+    margin-bottom: -1px;
+    padding: 0.6rem 0.6rem 0.55rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .ss-tab:hover { color: var(--ink); }
+  .ss-tab[aria-selected="true"] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .ss-tab:disabled { opacity: 0.4; cursor: default; }
+  .ss-tab .num { font-weight: 400; color: var(--ink-muted); }
+
   .ss-body {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -231,6 +265,13 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   }
   .ss-body :global(.ss-more:hover),
   .ss-body :global(.ss-more[aria-selected="true"]) { background: var(--accent-soft); }
+  .ss-body :global(.ss-loading) {
+    margin: 0;
+    padding: 0.75rem;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    text-align: center;
+  }
   .ss-body :global(.ss-empty) {
     padding: 1.5rem 0.75rem;
     font-size: 0.9rem;
@@ -285,13 +326,15 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   };
   type Hit = { url: string; excerpt: string; meta: { title?: string; category?: string } };
 
-  // 先列幾筆就好，面板才放得下兩組；其餘按「顯示其餘」再一批一批載（每筆都要多抓一個片段檔）
-  const PER_GROUP = { project: 6, guide: 3 };
-  const MORE_BATCH = 20;
+  // 「全部」分頁每類先列幾筆，面板才放得下兩組；單一類型的分頁捲到底再一批一批載（每筆都要多抓一個片段檔）
+  const PER_GROUP = { project: 6, guide: 3 } as Record<string, number>;
+  const BATCH = 20;
   const GROUPS = [
     { kind: "project", label: "專案" },
     { kind: "guide", label: "行動指引" },
   ] as const;
+  type Kind = (typeof GROUPS)[number]["kind"];
+  type Tab = "all" | Kind;
 
   const dialog = document.querySelector<HTMLDialogElement>("[data-search]")!;
   const input = dialog.querySelector<HTMLInputElement>("[data-search-input]")!;
@@ -300,6 +343,8 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   const foot = dialog.querySelector<HTMLElement>("[data-search-foot]")!;
   const askBtn = dialog.querySelector<HTMLButtonElement>("[data-search-ask]")!;
   const askQ = dialog.querySelector<HTMLElement>("[data-search-ask-q]")!;
+  const tabs = dialog.querySelector<HTMLElement>("[data-search-tabs]")!;
+  const tabBtns = [...tabs.querySelectorAll<HTMLButtonElement>("[data-tab]")];
 
   let pagefind: Promise<Pagefind | null> | undefined;
   function loadPagefind() {
@@ -317,12 +362,13 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   // 只有最後一次打的字算數：打字很快時，慢回來的舊結果不能蓋掉新的
   let seq = 0;
   let active = -1;
-  // 這次搜尋還沒列出來的結果，按「顯示其餘」時從這裡接著載
+  // 這次搜尋的結果：all 是 Pagefind 給的全部（還沒載內容），hits 是已經載好的前幾筆
   type Result = { data(): Promise<Hit> };
-  let rest = new Map<string, Result[]>();
+  let found = new Map<Kind, { all: Result[]; hits: Hit[] }>();
+  let tab: Tab = "all";
 
   function options() {
-    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-more], [data-search-ask]")].filter(
+    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-tab-go], [data-search-ask]")].filter(
       (el) => el.offsetParent !== null,
     );
   }
@@ -348,6 +394,7 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     foot.hidden = !q;
     askQ.textContent = q;
     if (!q) {
+      tabs.hidden = true;
       results.replaceChildren(hint);
       active = -1;
       return;
@@ -358,28 +405,102 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       results.innerHTML = `<p class="ss-empty m-0">搜尋索引還沒準備好（本機開發模式沒有索引，要 build 後才能用）。</p>`;
       return;
     }
-    const groups = await Promise.all(
+    const next = new Map<Kind, { all: Result[]; hits: Hit[] }>();
+    await Promise.all(
       GROUPS.map(async (g) => {
         const r = await pf.search(q, { filters: { kind: g.kind } });
-        const all = r?.results ?? [];
-        const hits = await Promise.all(all.slice(0, PER_GROUP[g.kind]).map((x) => x.data()));
-        return { ...g, total: all.length, hits, rest: all.slice(PER_GROUP[g.kind]) };
+        next.set(g.kind, { all: r?.results ?? [], hits: [] });
       }),
     );
     if (my !== seq) return;
-    rest = new Map(groups.map((g) => [g.kind, g.rest]));
+    found = next;
+    // 換了關鍵字還停在某一類、但那一類沒有結果：退回「全部」，不要讓人看著空白
+    if (tab !== "all" && !found.get(tab)!.all.length) tab = "all";
+    await render(my);
+  }
 
-    const html = groups
-      .filter((g) => g.hits.length)
-      .map(
-        (g) => `
-        <p class="ss-group">${g.label} <span class="num">${g.total}</span></p>
-        <ul data-group="${g.kind}">${g.hits.map(item).join("")}</ul>
-        ${g.rest.length ? moreButton(g.kind, g.rest.length) : ""}`,
-      )
-      .join("");
-    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${esc(q)}」。換個說法，或問問黑客松鼠？</p>`;
+  /** 讓某一類至少載好 n 筆。回傳 false 表示等的時候關鍵字又變了 */
+  async function load(kind: Kind, n: number, my: number) {
+    const f = found.get(kind)!;
+    if (f.hits.length >= Math.min(n, f.all.length)) return true;
+    const more = await Promise.all(f.all.slice(f.hits.length, n).map((x) => x.data()));
+    if (my !== seq) return false;
+    f.hits.push(...more);
+    return true;
+  }
+
+  async function render(my: number) {
+    const loaded =
+      tab === "all"
+        ? await Promise.all(GROUPS.map((g) => load(g.kind, PER_GROUP[g.kind], my)))
+        : [await load(tab, BATCH, my)];
+    if (loaded.includes(false)) return;
+
+    tabs.hidden = false;
+    for (const b of tabBtns) {
+      const k = b.dataset.tab as Tab;
+      b.setAttribute("aria-selected", String(k === tab));
+      b.tabIndex = k === tab ? 0 : -1;
+      if (k !== "all") {
+        const n = found.get(k)!.all.length;
+        b.querySelector("[data-count]")!.textContent = String(n);
+        b.disabled = n === 0;
+      }
+    }
+
+    const q = esc(input.value.trim());
+    let html = "";
+    if (tab === "all") {
+      html = GROUPS.map((g) => {
+        const f = found.get(g.kind)!;
+        const shown = f.hits.slice(0, PER_GROUP[g.kind]);
+        if (!shown.length) return "";
+        return `<p class="ss-group">${g.label} <span class="num">${f.all.length}</span></p>
+          <ul>${shown.map(item).join("")}</ul>
+          ${f.all.length > shown.length ? `<button type="button" class="ss-more" data-tab-go="${g.kind}">看全部 ${f.all.length} 筆${g.label} →</button>` : ""}`;
+      }).join("");
+    } else {
+      const f = found.get(tab)!;
+      html = `<ul data-list>${f.hits.map(item).join("")}</ul>${f.hits.length < f.all.length ? `<p class="ss-loading" data-sentinel>載入中…</p>` : ""}`;
+    }
+    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${q}」。換個說法，或問問黑客松鼠？</p>`;
+    results.scrollTop = 0;
     setActive(0);
+    watchSentinel();
+  }
+
+  // 單一類型的分頁：捲到清單底部（滑鼠捲或方向鍵按到底都算）就多載一批
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) loadNext();
+  }, { root: results, rootMargin: "0px 0px 200px 0px" });
+  function watchSentinel() {
+    io.disconnect();
+    const s = results.querySelector("[data-sentinel]");
+    if (s) io.observe(s);
+  }
+  let loadingNext = false;
+  async function loadNext() {
+    if (tab === "all" || loadingNext) return;
+    const f = found.get(tab)!;
+    const list = results.querySelector<HTMLElement>("[data-list]");
+    if (!list || f.hits.length >= f.all.length) return;
+    loadingNext = true;
+    const my = seq;
+    const from = f.hits.length;
+    const ok = await load(tab, from + BATCH, my);
+    loadingNext = false;
+    if (!ok || !results.contains(list)) return;
+    list.insertAdjacentHTML("beforeend", f.hits.slice(from).map(item).join(""));
+    if (f.hits.length >= f.all.length) {
+      io.disconnect();
+      results.querySelector("[data-sentinel]")?.remove();
+    }
+  }
+
+  async function setTab(next: Tab) {
+    if (next === tab || !found.size) return;
+    tab = next;
+    await render(seq);
   }
 
   function item(h: Hit) {
@@ -388,33 +509,14 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       <span class="ss-excerpt">${h.excerpt}</span>
     </a></li>`;
   }
-  function moreButton(kind: string, n: number) {
-    return `<button type="button" class="ss-more" data-more="${kind}">顯示其餘 ${n} 筆</button>`;
-  }
-
-  async function showMore(btn: HTMLElement) {
-    const kind = btn.dataset.more!;
-    const list = results.querySelector<HTMLElement>(`ul[data-group="${kind}"]`);
-    const left = rest.get(kind) ?? [];
-    if (!list || !left.length) return;
-    const my = seq;
-    btn.textContent = "載入中…";
-    const batch = left.slice(0, MORE_BATCH);
-    const hits = await Promise.all(batch.map((x) => x.data()));
-    if (my !== seq) return; // 等的時候又改了字，這批作廢
-    const before = list.children.length;
-    list.insertAdjacentHTML("beforeend", hits.map(item).join(""));
-    const remaining = left.slice(MORE_BATCH);
-    rest.set(kind, remaining);
-    if (remaining.length) btn.textContent = `顯示其餘 ${remaining.length} 筆`;
-    else btn.remove();
-    // 焦點接在新載入的第一筆，鍵盤使用者不用從頭再按下來
-    const first = list.children[before]?.querySelector<HTMLElement>(".ss-item");
-    if (first) setActive(options().indexOf(first));
-  }
 
   function open() {
     if (dialog.open) return;
+    // 每次打開都從「全部」開始；上次停在哪一類不重要，重要的是第一眼看到兩類
+    if (tab !== "all") {
+      tab = "all";
+      if (input.value.trim()) run();
+    }
     dialog.showModal();
     input.select();
     loadPagefind();
@@ -452,13 +554,14 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     }
   });
   results.addEventListener("mousemove", (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item, [data-more]");
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item, [data-tab-go]");
     if (el) setActive(options().indexOf(el));
   });
   results.addEventListener("click", (e) => {
-    const more = (e.target as HTMLElement).closest<HTMLElement>("[data-more]");
-    if (more) {
-      showMore(more);
+    const go = (e.target as HTMLElement).closest<HTMLElement>("[data-tab-go]");
+    if (go) {
+      setTab(go.dataset.tabGo as Tab);
+      input.focus();
       return;
     }
     const t = (e.target as HTMLElement).closest<HTMLElement>("[data-search-try]");
@@ -466,6 +569,23 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     input.value = t.textContent ?? "";
     input.focus();
     run();
+  });
+
+  // 分頁：滑鼠點完焦點回輸入框，可以繼續打字；用鍵盤（Tab 移到分頁上）時照 tablist 慣例，←→ 切換
+  tabs.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-tab]");
+    if (!b || b.disabled) return;
+    setTab(b.dataset.tab as Tab);
+    if ((e as MouseEvent).detail > 0) input.focus();
+  });
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const usable = tabBtns.filter((b) => !b.disabled);
+    const i = usable.indexOf(document.activeElement as HTMLButtonElement);
+    const b = usable[(i + (e.key === "ArrowRight" ? 1 : -1) + usable.length) % usable.length];
+    b.focus();
+    setTab(b.dataset.tab as Tab);
   });
 
   askBtn.addEventListener("click", () => {
