@@ -50,6 +50,15 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       </button>
     </div>
 
+    <!-- 「全部」各類列前幾筆；點某一類只看那一類，捲到底自動多載。筆數由 script 填 -->
+    <div class="ss-tabs" role="tablist" aria-label="結果類型" data-search-tabs hidden>
+      <button type="button" role="tab" class="ss-tab" data-tab="all" aria-selected="true">全部</button>
+      <button type="button" role="tab" class="ss-tab" data-tab="project" aria-selected="false">專案 <span class="num" data-count></span></button>
+      <button type="button" role="tab" class="ss-tab" data-tab="guide" aria-selected="false">行動指引 <span class="num" data-count></span></button>
+    </div>
+
+    <div class="ss-progress" data-search-progress aria-hidden="true"></div>
+
     <div id="ss-results" class="ss-body" data-search-results aria-live="polite">
       <div class="ss-hint" data-search-hint>
         <p class="m-0">在 <span class="num">{total}</span> 個專案與行動指引裡找，打字就有結果。</p>
@@ -146,9 +155,108 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     font-size: 0.7rem;
   }
 
+  .ss-tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .ss-tabs[hidden] { display: none; }
+  .ss-tab {
+    margin-bottom: -1px;
+    padding: 0.6rem 0.6rem 0.55rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .ss-tab:hover { color: var(--ink); }
+  .ss-tab[aria-selected="true"] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .ss-tab:disabled { opacity: 0.4; cursor: default; }
+  .ss-tab .num { font-weight: 400; color: var(--ink-muted); }
+
+  @supports not (scrollbar-color: auto) {
+    .ss-body::-webkit-scrollbar { width: 10px; }
+    .ss-body::-webkit-scrollbar-track { background: transparent; }
+    .ss-body::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-clip: padding-box;
+    }
+  }
+  .ss-body:hover { scrollbar-color: var(--ink-muted) transparent; }
+
+  /* 查詢中：已有結果時舊結果變淡＋這條細進度條；還沒有結果時結果區放骨架（見 script 的 SKELETON） */
+  .ss-progress {
+    position: relative;
+    height: 2px;
+    margin-bottom: -2px;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .ss-box.is-loading .ss-progress { visibility: visible; }
+  .ss-progress::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    background: var(--accent);
+    animation: ss-progress 0.9s ease-in-out infinite;
+  }
+  @keyframes ss-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(290%); }
+  }
+  .ss-box.is-loading .ss-body :global(ul) {
+    opacity: 0.45;
+    transition: opacity 0.15s ease;
+  }
+
+  .ss-body :global(.ss-skel) { padding: 0.25rem 0; }
+  .ss-body :global(.ss-skel-item) {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.8rem 0.75rem;
+  }
+  .ss-body :global(.ss-skel-line) {
+    display: block;
+    height: 0.8rem;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--line) 50%, var(--surface-2) 100%);
+    background-size: 200% 100%;
+    animation: ss-shimmer 1.2s ease-in-out infinite;
+  }
+  .ss-body :global(.ss-skel-line.t) { width: 42%; height: 1rem; }
+  .ss-body :global(.ss-skel-line.a) { width: 92%; }
+  .ss-body :global(.ss-skel-line.b) { width: 68%; }
+  @keyframes ss-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-progress::after { animation: none; width: 100%; opacity: 0.5; }
+    .ss-body :global(.ss-skel-line) { animation: none; }
+  }
+
   .ss-body {
+    /* 讓裡面絕對定位的東西（骨架旁給報讀器的「搜尋中…」）以這裡為準；
+       沒有這行，它會以整個對話框為準、落在清單最底下，把對話框撐出第二層捲軸 */
+    position: relative;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* 原生捲軸的灰軌道和框線在圓角面板裡很突兀：改成細、圓頭、軌道透明，顏色跟著主題。
+       gutter 固定，結果從少變多、捲軸出現時內容不會左右跳 */
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-gutter: stable;
     padding: 0.5rem;
   }
   .ss-hint {
@@ -218,10 +326,19 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     font-weight: 600;
   }
   .ss-body :global(.ss-more) {
-    margin: 0.1rem 0.75rem 0.4rem;
-    font-size: 0.75rem;
-    color: var(--ink-muted);
+    display: block;
+    margin: 0.1rem 0 0.4rem;
+    padding: 0.45rem 0.75rem;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
   }
+  .ss-body :global(.ss-more:hover),
+  .ss-body :global(.ss-more[aria-selected="true"]) { background: var(--accent-soft); }
   .ss-body :global(.ss-empty) {
     padding: 1.5rem 0.75rem;
     font-size: 0.9rem;
@@ -276,11 +393,15 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   };
   type Hit = { url: string; excerpt: string; meta: { title?: string; category?: string } };
 
-  const PER_GROUP = { project: 6, guide: 3 };
+  // 「全部」分頁每類先列幾筆，面板才放得下兩組；單一類型的分頁捲到底再一批一批載（每筆都要多抓一個片段檔）
+  const PER_GROUP = { project: 6, guide: 3 } as Record<string, number>;
+  const BATCH = 20;
   const GROUPS = [
     { kind: "project", label: "專案" },
     { kind: "guide", label: "行動指引" },
   ] as const;
+  type Kind = (typeof GROUPS)[number]["kind"];
+  type Tab = "all" | Kind;
 
   const dialog = document.querySelector<HTMLDialogElement>("[data-search]")!;
   const input = dialog.querySelector<HTMLInputElement>("[data-search-input]")!;
@@ -289,6 +410,8 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   const foot = dialog.querySelector<HTMLElement>("[data-search-foot]")!;
   const askBtn = dialog.querySelector<HTMLButtonElement>("[data-search-ask]")!;
   const askQ = dialog.querySelector<HTMLElement>("[data-search-ask-q]")!;
+  const tabs = dialog.querySelector<HTMLElement>("[data-search-tabs]")!;
+  const tabBtns = [...tabs.querySelectorAll<HTMLButtonElement>("[data-tab]")];
 
   let pagefind: Promise<Pagefind | null> | undefined;
   function loadPagefind() {
@@ -306,9 +429,33 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   // 只有最後一次打的字算數：打字很快時，慢回來的舊結果不能蓋掉新的
   let seq = 0;
   let active = -1;
+  // 這次搜尋的結果：all 是 Pagefind 給的全部（還沒載內容），hits 是已經載好的前幾筆
+  type Result = { data(): Promise<Hit> };
+  let found = new Map<Kind, { all: Result[]; hits: Hit[] }>();
+  let tab: Tab = "all";
+
+  // 查得快（多半是索引已經載過）就不顯示，免得每打一個字閃一下；超過這個時間才讓人看到「在查」
+  const LOADING_DELAY = 120;
+  const box = dialog.querySelector<HTMLElement>(".ss-box")!;
+  const skelItem = `<div class="ss-skel-item"><span class="ss-skel-line t"></span><span class="ss-skel-line a"></span><span class="ss-skel-line b"></span></div>`;
+  const SKELETON = (n: number) => `<div class="ss-skel" aria-hidden="true">${skelItem.repeat(n)}</div><span class="sr-only">搜尋中…</span>`;
+  let loadingTimer: number | undefined;
+  function startLoading(my: number) {
+    clearTimeout(loadingTimer);
+    loadingTimer = window.setTimeout(() => {
+      if (my !== seq) return;
+      box.classList.add("is-loading");
+      // 畫面上還沒有任何結果（第一次搜、或上一次是空的）：放骨架；有結果就留著、只變淡
+      if (!results.querySelector(".ss-item")) results.innerHTML = SKELETON(3);
+    }, LOADING_DELAY);
+  }
+  function stopLoading() {
+    clearTimeout(loadingTimer);
+    box.classList.remove("is-loading");
+  }
 
   function options() {
-    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-search-ask]")].filter(
+    return [...dialog.querySelectorAll<HTMLElement>(".ss-item, [data-tab-go], [data-search-ask]")].filter(
       (el) => el.offsetParent !== null,
     );
   }
@@ -334,48 +481,134 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     foot.hidden = !q;
     askQ.textContent = q;
     if (!q) {
+      stopLoading();
+      tabs.hidden = true;
       results.replaceChildren(hint);
       active = -1;
       return;
     }
+    startLoading(my);
     const pf = await loadPagefind();
     if (my !== seq) return;
     if (!pf) {
+      stopLoading();
       results.innerHTML = `<p class="ss-empty m-0">搜尋索引還沒準備好（本機開發模式沒有索引，要 build 後才能用）。</p>`;
       return;
     }
-    const groups = await Promise.all(
+    const next = new Map<Kind, { all: Result[]; hits: Hit[] }>();
+    await Promise.all(
       GROUPS.map(async (g) => {
         const r = await pf.search(q, { filters: { kind: g.kind } });
-        const all = r?.results ?? [];
-        const hits = await Promise.all(all.slice(0, PER_GROUP[g.kind]).map((x) => x.data()));
-        return { ...g, total: all.length, hits };
+        next.set(g.kind, { all: r?.results ?? [], hits: [] });
       }),
     );
     if (my !== seq) return;
+    found = next;
+    // 換了關鍵字還停在某一類、但那一類沒有結果：退回「全部」，不要讓人看著空白
+    if (tab !== "all" && !found.get(tab)!.all.length) tab = "all";
+    await render(my);
+  }
 
-    const html = groups
-      .filter((g) => g.hits.length)
-      .map(
-        (g) => `
-        <p class="ss-group">${g.label} <span class="num">${g.total}</span></p>
-        <ul>${g.hits
-          .map(
-            (h) => `<li><a class="ss-item" href="${esc(cleanUrl(h.url))}">
-              <span class="ss-title"><span>${esc(h.meta.title ?? "")}</span>${h.meta.category ? `<span class="ss-cat">${esc(h.meta.category)}</span>` : ""}</span>
-              <span class="ss-excerpt">${h.excerpt}</span>
-            </a></li>`,
-          )
-          .join("")}</ul>
-        ${g.total > g.hits.length ? `<p class="ss-more">還有 ${g.total - g.hits.length} 筆，換個更精確的關鍵字試試</p>` : ""}`,
-      )
-      .join("");
-    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${esc(q)}」。換個說法，或問問黑客松鼠？</p>`;
+  /** 讓某一類至少載好 n 筆。回傳 false 表示等的時候關鍵字又變了 */
+  async function load(kind: Kind, n: number, my: number) {
+    const f = found.get(kind)!;
+    if (f.hits.length >= Math.min(n, f.all.length)) return true;
+    const more = await Promise.all(f.all.slice(f.hits.length, n).map((x) => x.data()));
+    if (my !== seq) return false;
+    f.hits.push(...more);
+    return true;
+  }
+
+  async function render(my: number) {
+    const loaded =
+      tab === "all"
+        ? await Promise.all(GROUPS.map((g) => load(g.kind, PER_GROUP[g.kind], my)))
+        : [await load(tab, BATCH, my)];
+    if (loaded.includes(false)) return;
+
+    tabs.hidden = false;
+    for (const b of tabBtns) {
+      const k = b.dataset.tab as Tab;
+      b.setAttribute("aria-selected", String(k === tab));
+      b.tabIndex = k === tab ? 0 : -1;
+      if (k !== "all") {
+        const n = found.get(k)!.all.length;
+        b.querySelector("[data-count]")!.textContent = String(n);
+        b.disabled = n === 0;
+      }
+    }
+
+    const q = esc(input.value.trim());
+    let html = "";
+    if (tab === "all") {
+      html = GROUPS.map((g) => {
+        const f = found.get(g.kind)!;
+        const shown = f.hits.slice(0, PER_GROUP[g.kind]);
+        if (!shown.length) return "";
+        return `<p class="ss-group">${g.label} <span class="num">${f.all.length}</span></p>
+          <ul>${shown.map(item).join("")}</ul>
+          ${f.all.length > shown.length ? `<button type="button" class="ss-more" data-tab-go="${g.kind}">看全部 ${f.all.length} 筆${g.label} →</button>` : ""}`;
+      }).join("");
+    } else {
+      const f = found.get(tab)!;
+      html = `<ul data-list>${f.hits.map(item).join("")}</ul>${f.hits.length < f.all.length ? `<div data-sentinel>${SKELETON(2)}</div>` : ""}`;
+    }
+    stopLoading();
+    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${q}」。換個說法，或問問黑客松鼠？</p>`;
+    results.scrollTop = 0;
     setActive(0);
+    watchSentinel();
+  }
+
+  // 單一類型的分頁：捲到清單底部（滑鼠捲或方向鍵按到底都算）就多載一批
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) loadNext();
+  }, { root: results, rootMargin: "0px 0px 200px 0px" });
+  function watchSentinel() {
+    io.disconnect();
+    const s = results.querySelector("[data-sentinel]");
+    if (s) io.observe(s);
+  }
+  let loadingNext = false;
+  async function loadNext() {
+    if (tab === "all" || loadingNext) return;
+    const f = found.get(tab)!;
+    const list = results.querySelector<HTMLElement>("[data-list]");
+    if (!list || f.hits.length >= f.all.length) return;
+    loadingNext = true;
+    const my = seq;
+    const from = f.hits.length;
+    const ok = await load(tab, from + BATCH, my);
+    loadingNext = false;
+    if (!ok || !results.contains(list)) return;
+    list.insertAdjacentHTML("beforeend", f.hits.slice(from).map(item).join(""));
+    if (f.hits.length >= f.all.length) {
+      io.disconnect();
+      results.querySelector("[data-sentinel]")?.remove();
+    }
+  }
+
+  async function setTab(next: Tab) {
+    if (next === tab || !found.size) return;
+    tab = next;
+    startLoading(seq);
+    await render(seq);
+  }
+
+  function item(h: Hit) {
+    return `<li><a class="ss-item" href="${esc(cleanUrl(h.url))}">
+      <span class="ss-title"><span>${esc(h.meta.title ?? "")}</span>${h.meta.category ? `<span class="ss-cat">${esc(h.meta.category)}</span>` : ""}</span>
+      <span class="ss-excerpt">${h.excerpt}</span>
+    </a></li>`;
   }
 
   function open() {
     if (dialog.open) return;
+    // 每次打開都從「全部」開始；上次停在哪一類不重要，重要的是第一眼看到兩類
+    if (tab !== "all") {
+      tab = "all";
+      if (input.value.trim()) run();
+    }
     dialog.showModal();
     input.select();
     loadPagefind();
@@ -413,15 +646,38 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     }
   });
   results.addEventListener("mousemove", (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item");
+    const el = (e.target as HTMLElement).closest<HTMLElement>(".ss-item, [data-tab-go]");
     if (el) setActive(options().indexOf(el));
   });
   results.addEventListener("click", (e) => {
+    const go = (e.target as HTMLElement).closest<HTMLElement>("[data-tab-go]");
+    if (go) {
+      setTab(go.dataset.tabGo as Tab);
+      input.focus();
+      return;
+    }
     const t = (e.target as HTMLElement).closest<HTMLElement>("[data-search-try]");
     if (!t) return;
     input.value = t.textContent ?? "";
     input.focus();
     run();
+  });
+
+  // 分頁：滑鼠點完焦點回輸入框，可以繼續打字；用鍵盤（Tab 移到分頁上）時照 tablist 慣例，←→ 切換
+  tabs.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-tab]");
+    if (!b || b.disabled) return;
+    setTab(b.dataset.tab as Tab);
+    if ((e as MouseEvent).detail > 0) input.focus();
+  });
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const usable = tabBtns.filter((b) => !b.disabled);
+    const i = usable.indexOf(document.activeElement as HTMLButtonElement);
+    const b = usable[(i + (e.key === "ArrowRight" ? 1 : -1) + usable.length) % usable.length];
+    b.focus();
+    setTab(b.dataset.tab as Tab);
   });
 
   askBtn.addEventListener("click", () => {
