@@ -1,0 +1,99 @@
+name: 每週更新專案資料
+
+# 每週一把 data.civictech.tw 的專案資料拉進 src/data/projects.json。
+#
+# 時間接在資料端後面：civictech-tw-data 每週一 04:17（台北）才去 Airtable 抓 tech，
+# 約三分鐘跑完。這裡排在 05:00，留足餘裕。
+#
+# build 過了就直接 commit 到 master，Cloudflare 會照常從 master 部署。
+# 資料在進 Airtable 時已經有人看過，這一步只是搬運，不需要再等人按合併。
+#
+# build 沒過就不碰 master：把資料推到 data/sync-<日期> 分支，開一張 issue 說明。
+# 最常見的原因是專案在 Airtable 改了名，src/data/classification.ts 的覆蓋清單對不上。
+# （這個 repo 沒開放 Actions 開 PR，所以用 issue 通知。）
+on:
+  schedule:
+    - cron: '0 21 * * 0' # UTC 週日 21:00 ＝ 台北週一 05:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 拉最新資料
+        run: node scripts/sync-data.mjs
+
+      - name: 有沒有變動
+        id: diff
+        run: |
+          if git diff --quiet -- src/data/projects.json; then
+            echo "changed=no" >> "$GITHUB_OUTPUT"
+            echo "資料沒有變動，結束。"
+          else
+            echo "changed=yes" >> "$GITHUB_OUTPUT"
+            git diff --stat -- src/data/projects.json
+          fi
+
+      - name: build
+        id: build
+        if: steps.diff.outputs.changed == 'yes'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          { npm ci && npm run build; } 2>&1 | tee build.log
+
+      - name: commit 到 master
+        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        run: |
+          n=$(node -e "console.log(require('./src/data/projects.json').records.length)")
+          git config user.name 'civictech data sync'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/projects.json
+          git commit -m "data: sync the latest export ($n projects)"
+          git push origin HEAD:master
+
+      - name: build 失敗：推分支、開 issue
+        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="data/sync-$(TZ=Asia/Taipei date +%Y-%m-%d)"
+          git config user.name 'civictech data sync'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add src/data/projects.json
+          git commit -m "data: sync the latest export (build failed)"
+          git push -f origin "$branch"
+          {
+            echo "每週資料更新的 build 沒過，這次沒有上到 master。"
+            echo
+            echo "- 資料在分支 \`$branch\`：https://github.com/$GITHUB_REPOSITORY/compare/master...$branch"
+            echo "- 執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "最常見的原因：專案在 Airtable 改了名，\`src/data/classification.ts\` 的覆蓋清單對不上。"
+            echo
+            echo "build 輸出的最後 40 行："
+            echo
+            echo '```'
+            tail -40 build.log
+            echo '```'
+          } > body.md
+          gh issue create --title "每週資料更新失敗（$(TZ=Asia/Taipei date +%Y-%m-%d)）" --body-file body.md
+          exit 1
