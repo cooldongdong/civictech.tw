@@ -1,16 +1,20 @@
 name: 每週更新專案資料
 
-# 每週一把 data.civictech.tw 的專案資料拉進 src/data/projects.json。
+# 每週一把 data.civictech.tw 的專案資料拉進 src/data/，build 過就直接上線。
 #
 # 時間接在資料端後面：civictech-tw-data 每週一 04:17（台北）才去 Airtable 抓 tech，
 # 約三分鐘跑完。這裡排在 05:00，留足餘裕。
 #
-# build 過了就直接 commit 到 master，Cloudflare 會照常從 master 部署。
-# 資料在進 Airtable 時已經有人看過，這一步只是搬運，不需要再等人按合併。
+# 為什麼直接 commit 進 master，不開 PR 等人合：資料進 Airtable 時已經有人看過，
+# 這一步只是搬運。人工把關那一半現實中沒在發生（2026-10 網站停在舊資料一個多月）。
 #
-# build 沒過就不碰 master：把資料推到 data/sync-<日期> 分支，開一張 issue 說明。
-# 最常見的原因是專案在 Airtable 改了名，src/data/classification.ts 的覆蓋清單對不上。
+# 三道保險，任一道沒過就不碰 master，改推到 data/sync-<日期> 分支、開 issue 通知：
+#   1. 專案數比 master 上少超過 5%：多半是上游出事（Airtable 被清、匯出半套），不是真的少了
+#   2. build 失敗：最常見的是專案在 Airtable 改了名，src/data/classification.ts 的覆蓋清單對不上
+#   3. 任何一支同步腳本失敗
 # （這個 repo 沒開放 Actions 開 PR，所以用 issue 通知。）
+#
+# 不跑 sync-guides.mjs：行動指引的同步另議。
 on:
   schedule:
     - cron: '0 21 * * 0' # UTC 週日 21:00 ＝ 台北週一 05:00
@@ -36,23 +40,42 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: 拉最新資料
-        run: node scripts/sync-data.mjs
+      - name: 同步資料
+        id: sync
+        continue-on-error: true
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          {
+            before=$(node -e "console.log(require('./src/data/projects.json').records.length)")
+            # slack 要在 data 之後：它讀新的 projects.json 找要哪些頻道
+            node scripts/sync-data.mjs &&
+            node scripts/sync-slack.mjs &&
+            node scripts/sync-github.mjs &&
+            after=$(node -e "console.log(require('./src/data/projects.json').records.length)") &&
+            echo "專案數：$before → $after" &&
+            if [ $((after * 100)) -lt $((before * 95)) ]; then
+              echo "✗ 專案數少了超過 5%（$before → $after），不自動上線"
+              exit 1
+            fi
+          } 2>&1 | tee sync.log
 
       - name: 有沒有變動
         id: diff
         run: |
-          if git diff --quiet -- src/data/projects.json; then
+          if git diff --quiet -- src/data/; then
             echo "changed=no" >> "$GITHUB_OUTPUT"
             echo "資料沒有變動，結束。"
           else
             echo "changed=yes" >> "$GITHUB_OUTPUT"
-            git diff --stat -- src/data/projects.json
+            git diff --stat -- src/data/
           fi
 
       - name: build
         id: build
-        if: steps.diff.outputs.changed == 'yes'
+        if: steps.sync.outcome == 'success' && steps.diff.outputs.changed == 'yes'
         continue-on-error: true
         shell: bash
         run: |
@@ -60,40 +83,48 @@ jobs:
           { npm ci && npm run build; } 2>&1 | tee build.log
 
       - name: commit 到 master
-        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        if: steps.sync.outcome == 'success' && steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
         run: |
           n=$(node -e "console.log(require('./src/data/projects.json').records.length)")
           git config user.name 'civictech data sync'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add src/data/projects.json
+          git add src/data/
           git commit -m "data: sync the latest export ($n projects)"
           git push origin HEAD:master
 
-      - name: build 失敗：推分支、開 issue
-        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome != 'success'
+      - name: 沒過：推分支、開 issue
+        if: steps.diff.outputs.changed == 'yes' && (steps.sync.outcome != 'success' || steps.build.outcome != 'success')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          branch="data/sync-$(TZ=Asia/Taipei date +%Y-%m-%d)"
+          today=$(TZ=Asia/Taipei date +%Y-%m-%d)
+          branch="data/sync-$today"
           git config user.name 'civictech data sync'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
-          git add src/data/projects.json
-          git commit -m "data: sync the latest export (build failed)"
+          git add src/data/
+          git commit -m "data: sync the latest export (not deployed)"
           git push -f origin "$branch"
+          log=build.log; [ "${{ steps.sync.outcome }}" = success ] || log=sync.log
           {
-            echo "每週資料更新的 build 沒過，這次沒有上到 master。"
+            echo "每週資料更新沒有通過檢查，這次沒有上到 master，正式站維持上一版。"
             echo
             echo "- 資料在分支 \`$branch\`：https://github.com/$GITHUB_REPOSITORY/compare/master...$branch"
             echo "- 執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo
-            echo "最常見的原因：專案在 Airtable 改了名，\`src/data/classification.ts\` 的覆蓋清單對不上。"
+            echo "常見原因：專案在 Airtable 改了名，\`src/data/classification.ts\` 的覆蓋清單對不上；或上游匯出不完整、專案數驟減。"
             echo
-            echo "build 輸出的最後 40 行："
+            echo "\`$log\` 的最後 40 行："
             echo
             echo '```'
-            tail -40 build.log
+            tail -40 "$log"
             echo '```'
           } > body.md
-          gh issue create --title "每週資料更新失敗（$(TZ=Asia/Taipei date +%Y-%m-%d)）" --body-file body.md
+          gh issue create --title "每週資料更新沒有上線（$today）" --body-file body.md
+          exit 1
+
+      - name: 同步腳本失敗、也沒有變動
+        if: steps.sync.outcome != 'success' && steps.diff.outputs.changed != 'yes'
+        run: |
+          echo "同步腳本失敗，見上方「同步資料」的輸出"
           exit 1
