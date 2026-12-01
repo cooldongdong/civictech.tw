@@ -1,17 +1,17 @@
 {
-  "syncedAt": "2026-10-19T05:44:26.632Z",
+  "syncedAt": "2026-12-01T07:11:39.390Z",
   "repos": {
     "aga3134/commutag": {
       "fullName": "aga3134/CommuTag",
       "pushedAt": "2023-03-15T09:33:38Z",
       "archived": false,
-      "stars": 9
+      "stars": 10
     },
     "aiobjectives/tttc-light-js": {
       "fullName": "AIObjectives/tttc-light-js",
-      "pushedAt": "2026-10-18T01:58:26Z",
+      "pushedAt": "2026-11-30T23:05:37Z",
       "archived": false,
-      "stars": 60
+      "stars": 68
     },
     "aki-1201/trafficassignmentmodel-taipei": {
       "fullName": "aKi-1201/TrafficAssignmentModel-Taipei",
@@ -33,7 +33,7 @@
     },
     "braillekit/text-to-braille": {
       "fullName": "braillekit/text-to-braille",
-      "pushedAt": "2026-07-04T15:48:21Z",
+      "pushedAt": "2026-11-12T15:32:48Z",
       "archived": false,
       "stars": 5
     },
@@ -54,6 +54,12 @@
       "pushedAt": "2018-10-01T15:08:17Z",
       "archived": false,
       "stars": 37
+    },
+    "ddio/no-such-person": {
+      "fullName": "ddio/no-such-person",
+      "pushedAt": "2026-09-20T08:52:11Z",
+      "archived": false,
+      "stars": 0
     },
     "etblue/blulu": {
       "fullName": "ETBlue/blulu",
@@ -87,7 +93,7 @@
     },
     "g0v/amis-moedict": {
       "fullName": "g0v/amis-moedict",
-      "pushedAt": "2026-10-19T02:12:39Z",
+      "pushedAt": "2026-11-30T04:55:15Z",
       "archived": false,
       "stars": 22
     },
@@ -165,7 +171,7 @@
     },
     "g0v/jothon-net": {
       "fullName": "g0v/jothon-net",
-      "pushedAt": "2026-07-25T12:29:56Z",
+      "pushedAt": "2026-11-26T07:21:03Z",
       "archived": false,
       "stars": 13
     },
@@ -177,7 +183,7 @@
     },
     "g0v/moedict-webkit": {
       "fullName": "g0v/moedict-webkit",
-      "pushedAt": "2026-08-14T03:36:14Z",
+      "pushedAt": "2026-11-01T03:29:39Z",
       "archived": false,
       "stars": 653
     },
@@ -195,9 +201,9 @@
     },
     "g0v/opentranslive": {
       "fullName": "g0v/OpenTransLive",
-      "pushedAt": "2026-10-18T07:04:34Z",
+      "pushedAt": "2026-11-29T04:49:13Z",
       "archived": false,
-      "stars": 42
+      "stars": 44
     },
     "g0v/poponfire": {
       "fullName": "g0v/POPonFire",
@@ -219,9 +225,9 @@
     },
     "g0v/tw-rental-house-data": {
       "fullName": "g0v/tw-rental-house-data",
-      "pushedAt": "2026-10-08T11:32:14Z",
+      "pushedAt": "2026-11-30T23:01:58Z",
       "archived": false,
-      "stars": 176
+      "stars": 177
     },
     "g0v/tw-shift-schedule": {
       "fullName": "g0v/tw-shift-schedule",
@@ -233,13 +239,13 @@
       "fullName": "g0v/twangry",
       "pushedAt": "2022-12-06T15:33:03Z",
       "archived": false,
-      "stars": 51
+      "stars": 50
     },
     "g0v/twbudget": {
       "fullName": "g0v/twbudget",
       "pushedAt": "2020-08-15T05:46:38Z",
       "archived": false,
-      "stars": 53
+      "stars": 54
     },
     "g0v/twly-voter-guide": {
       "fullName": "g0v/twly-voter-guide",
@@ -265,6 +271,12 @@
       "archived": false,
       "stars": 3
     },
+    "jiujinglab/ios": {
+      "fullName": "JiuJingLab/ios",
+      "pushedAt": "2026-09-30T09:05:48Z",
+      "archived": false,
+      "stars": 7
+    },
     "jkevintu/constitutional-er": {
       "fullName": "jkevintu/constitutional-er",
       "pushedAt": "2026-09-10T19:15:07Z",
@@ -283,17 +295,35 @@
       "archived": false,
       "stars": 1
     },
+    "legendream/timetracker": {
+      "fullName": "Legendream/TimeTracker",
+      "pushedAt": "2026-08-21T04:14:55Z",
+      "archived": false,
+      "stars": 2
+    },
     "lostsar/lostsar": {
       "fullName": "lostsar/LostSAR",
       "pushedAt": "2017-12-04T13:08:26Z",
       "archived": false,
       "stars": 0
     },
+    "mashbean/call-in": {
+      "fullName": "mashbean/call-in",
+      "pushedAt": "2026-09-05T08:12:48Z",
+      "archived": false,
+      "stars": 20
+    },
     "middle2tw/middle2": {
       "fullName": "middle2tw/middle2",
-      "pushedAt": "2026-08-28T04:42:24Z",
+      "pushedAt": "2026-11-26T07:25:58Z",
       "archived": false,
       "stars": 39
+    },
+    "mihozip/google-workspace-admin-project-workflow": {
+      "fullName": "mihozip/google-workspace-admin-project-workflow",
+      "pushedAt": "2026-05-19T03:48:25Z",
+      "archived": false,
+      "stars": 56
     },
     "moogoo78/summer-cal": {
       "fullName": "moogoo78/summer-cal",
@@ -301,15 +331,27 @@
       "archived": false,
       "stars": 3
     },
+    "notoriouslab/doc-cleaner": {
+      "fullName": "notoriouslab/doc-cleaner",
+      "pushedAt": "2026-08-20T07:19:33Z",
+      "archived": false,
+      "stars": 312
+    },
+    "romanticamaj/promptasy": {
+      "fullName": "romanticamaj/promptasy",
+      "pushedAt": "2026-09-11T15:43:09Z",
+      "archived": false,
+      "stars": 43
+    },
     "ronnywang/pcc.g0v.ronny.tw": {
       "fullName": "openfunltd/pcc.g0v.ronny.tw",
-      "pushedAt": "2026-09-21T09:23:25Z",
+      "pushedAt": "2026-12-01T06:39:17Z",
       "archived": false,
       "stars": 37
     },
     "ronnywang/twcompany": {
       "fullName": "openfunltd/twcompany",
-      "pushedAt": "2026-05-17T03:04:21Z",
+      "pushedAt": "2026-11-25T09:38:42Z",
       "archived": false,
       "stars": 178
     },
@@ -321,9 +363,15 @@
     },
     "soanseng/rime-phah-taibun": {
       "fullName": "soanseng/rime-phah-taibun",
-      "pushedAt": "2026-10-17T06:49:42Z",
+      "pushedAt": "2026-11-07T13:27:31Z",
       "archived": false,
-      "stars": 8
+      "stars": 10
+    },
+    "thc1006/sch001-108platform": {
+      "fullName": "thc1006/sch001-108platform",
+      "pushedAt": "2026-11-30T16:07:25Z",
+      "archived": false,
+      "stars": 2
     },
     "tony1223/tw-budget-platform": {
       "fullName": "tony1223/tw-budget-platform",
