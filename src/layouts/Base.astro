@@ -35,7 +35,8 @@ const pageTitle = isPreview ? `【預覽版】${title}` : title;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- 主題要在第一個畫面出來之前決定，否則每換一頁都會先閃一下淺色。
          所以這段是 inline、放在 head 最前面，不能等打包後的 script。
-         順序：使用者按過切換按鈕 → 用他選的；沒按過 → 跟系統，系統切換時跟著換。 -->
+         data-theme-mode 記使用者選的模式（system／light／dark），給切換按鈕決定圖示；
+         data-theme 記實際套用的亮暗（light／dark），給色票與畫布用。 -->
     <script is:inline>
       (function () {
         var root = document.documentElement;
@@ -45,13 +46,20 @@ const pageTitle = isPreview ? `【預覽版】${title}` : title;
         }
         function apply() {
           var s = stored();
-          var theme = s === "light" || s === "dark" ? s : mq.matches ? "dark" : "light";
-          if (root.dataset.theme === theme) return;
+          var mode = s === "light" || s === "dark" ? s : "system";
+          var theme = mode === "system" ? (mq.matches ? "dark" : "light") : mode;
+          var changed = root.dataset.theme !== theme || root.dataset.themeMode !== mode;
+          root.dataset.themeMode = mode;
           root.dataset.theme = theme;
-          document.dispatchEvent(new CustomEvent("themechange", { detail: theme }));
+          if (changed) {
+            document.dispatchEvent(new CustomEvent("themechange", { detail: theme }));
+          }
         }
         apply();
         mq.addEventListener("change", apply);
+        window.addEventListener("storage", function (e) {
+          if (e.key === "theme" || e.key === null) apply();
+        });
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
