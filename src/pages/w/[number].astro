@@ -56,8 +56,8 @@ const jsonLd = {
           <h2 id="discussion-title" class="m-0 text-[1.25rem] font-semibold" style="color:var(--ink)">討論</h2>
           <p class="mb-6 mt-2 text-sm" style="color:var(--ink-muted)">
             合併 g0v Slack 討論串與 GitHub 上的留言。想加入討論，到
-            {slackUrl ? <a href={slackUrl} target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Slack 頻道</a> : "Slack 頻道"}
-            或 <a href={wish.url} target="_blank" rel="noopener noreferrer" style="color:var(--accent)">GitHub</a> 留言。
+            {slackUrl ? <a href={slackUrl} target="_blank" rel="noopener noreferrer" class="text-link">Slack 頻道</a> : "Slack 頻道"}
+            或 <a href={wish.url} target="_blank" rel="noopener noreferrer" class="text-link">GitHub</a> 留言。
           </p>
           <div id="wish-discussion" data-repo={WISH_REPO} data-number={wish.number} data-url={wish.url} data-slack={slackUrl ?? ""}>
             <p class="discussion-status">讀取討論中…</p>
