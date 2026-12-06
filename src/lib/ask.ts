@@ -20,6 +20,23 @@ export const ASK_PROMPT = `你是「黑客松鼠」，台灣公民科技資料�
 
 const SITE = "https://civictech.tw";
 
+// ── 追問時要不要帶前文 ──
+// AI Search 檢索用的是最後一句使用者的話。內建的「改寫問題」會在換主題時把新問題改成上一題的主題
+// （2026-12-06 實測：前面聊預算、再問「地震了怎麼辦？」，被改成「監督政府預算的工具和資源」；
+// 換成 70B 模型、自訂改寫指示都一樣），所以關掉它，改用這條看得懂的規則：
+// 最後一句明顯在指涉前文才把前一題接上去，其他一律原樣檢索。
+// 已知的漏網：「那颱風來的時候呢？」這種語氣像追問、其實換了主題的句子，會被當成追問。
+const REFERS =
+  /^(那(個|些|它|邊|裡)|這(個|些|邊|裡)|它|他們|第\s*[一二三四五六七八九十\d]+\s*(個|項|筆)?|還有|其他|另外(還有)?|哪(個|一個|些)|上面|剛剛|前面|怎麼用|要怎麼用)|呢[？?]?$/;
+
+/** 最後一句是追問就在前面補上前一個問題，回傳要拿去檢索（也給模型看）的那一句 */
+export function anchorQuestion(questions: string[]): string {
+  const last = (questions.at(-1) ?? "").trim();
+  const prev = questions.at(-2)?.trim();
+  if (!prev || !REFERS.test(last)) return last;
+  return `（接續前一題：${prev}）${last}`;
+}
+
 /**
  * 知識庫文件的 key 換成站內連結。key 的格式定在 src/pages/ask-docs.json.ts：
  * p--<slug>.md 是專案、g--<slug>.md 是行動指引。認不得的 key 不列成來源。
@@ -35,20 +52,102 @@ export function sourceOf(key: string, title?: string): { title: string; url: str
   };
 }
 
+/** 知識庫文件的索引：檢查回答裡的連結用。由 buildLinkIndex 從 ask-docs.json 建 */
+export interface LinkIndex {
+  /** 文件 key → 標題（key 格式見 sourceOf） */
+  titles: Map<string, string>;
+  /** 正規化後的專案名稱 → 專案 key */
+  byTitle: Map<string, string>;
+  /** 正規化後的專案官網、原始碼等網址 → 專案 key */
+  byUrl: Map<string, string>;
+}
+
+const normTitle = (t: string) => t.toLowerCase().replace(/[\s「」『』"'“”‘’（）()【】\[\]／/・\-_.,，:：]/g, "");
+function normUrl(u: string): string | undefined {
+  try {
+    const x = new URL(u);
+    return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildLinkIndex(docs: { key: string; title: string; text?: string }[]): LinkIndex {
+  const titles = new Map(docs.map((d) => [d.key, d.title]));
+  const byTitle = new Map<string, string>();
+  const byUrl = new Map<string, string>();
+  const clash = new Set<string>();
+  const put = (m: Map<string, string>, k: string | undefined, key: string) => {
+    if (!k) return;
+    if (m.has(k) && m.get(k) !== key) clash.add(k);
+    else m.set(k, key);
+  };
+  for (const d of docs) {
+    if (!d.key.startsWith("p--")) continue;
+    put(byTitle, normTitle(d.title), d.key);
+    // 專案文件裡「官方網站：https://…」這類行（ask-docs.json.ts 產的），專案頁那行是站內網址，跳過
+    for (const m of (d.text ?? "").matchAll(/^[^：\n]{1,12}：(https?:\/\/\S+)$/gm)) {
+      if (!/civictech\.tw/.test(m[1])) put(byUrl, normUrl(m[1]), d.key);
+    }
+  }
+  // 兩個專案共用同一個名稱或網址（例如同一個 GitHub 組織頁）就不知道該連哪個，乾脆不連
+  for (const k of clash) {
+    byTitle.delete(k);
+    byUrl.delete(k);
+  }
+  return { titles, byTitle, byUrl };
+}
+
 /**
- * 檢查回答裡的 civictech.tw 專案／文章連結。knownKeys 裡沒有的（模型自己湊出來的網址）拆掉連結、保留文字。
- * 只管 /p/ 與 /g/：其他站內頁（例如 /w/new）跟站外網址照原樣留著。
+ * 回答裡的連結一律只能連到站內。模型不一定守提示詞的規則（知識庫的行動指引內文本來就有一百多個站外連結，
+ * 它會照抄），所以在這裡強制：
+ * - civictech.tw 的 /p/、/g/：知識庫裡沒有那一頁的（模型湊出來的網址）拆掉連結、保留文字
+ * - 其他站內頁（例如 /w/new）照留
+ * - 站外連結：連結文字剛好是某個專案名稱、或網址剛好是某個專案登記的網址，就改連到那個專案頁；
+ *   都對不上就拆掉連結、保留文字。只做完全對得上的比對：寧可少一個連結，也不要連錯頁
  */
-export function checkLinks(text: string, knownKeys: Map<string, unknown>): { text: string; dropped: number } {
+export function checkLinks(text: string, index: LinkIndex): { text: string; dropped: number; mapped: number } {
   let dropped = 0;
-  const out = text.replace(/\[([^\]]+)\]\((https?:\/\/(?:www\.)?civictech\.tw\/([pg])\/([^)\s#?]+)[^)\s]*)\)/g, (all, label, _url, kind, slug) => {
-    let s = slug;
-    try {
-      s = decodeURIComponent(slug);
-    } catch {}
-    if (knownKeys.has(`${kind}--${s.replace(/\.html$/, "")}.md`)) return all;
+  let mapped = 0;
+  const projectUrl = (key: string) => sourceOf(key)!.url;
+  const lookup = (label: string | undefined, url: string) => {
+    const k = (label && index.byTitle.get(normTitle(label))) || index.byUrl.get(normUrl(url) ?? "");
+    return k && index.titles.has(k) ? k : undefined;
+  };
+  const isSite = (u: string) => /^https?:\/\/(?:www\.)?civictech\.tw(?:\/|$)/.test(u);
+
+  // Markdown 連結 [文字](網址)
+  let out = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (all, label: string, url: string) => {
+    if (isSite(url)) {
+      const m = url.match(/^https?:\/\/(?:www\.)?civictech\.tw\/([pg])\/([^)\s#?]+)/);
+      if (!m) return all;
+      let s = m[2];
+      try {
+        s = decodeURIComponent(s);
+      } catch {}
+      if (index.titles.has(`${m[1]}--${s.replace(/\.html$/, "")}.md`)) return all;
+      dropped++;
+      return label;
+    }
+    const k = lookup(label, url);
+    if (k) {
+      mapped++;
+      return `[${label}](${projectUrl(k)})`;
+    }
     dropped++;
     return label;
   });
-  return { text: out, dropped };
+
+  // 沒包在 Markdown 裡的裸網址（前端會自動變連結）：站外的換成專案頁，對不上就只留網域文字、不給連結
+  out = out.replace(/(^|[\s（(])(https?:\/\/[^\s<)）\]]+)/g, (all, pre: string, url: string) => {
+    if (isSite(url)) return all;
+    const k = lookup(undefined, url);
+    if (k) {
+      mapped++;
+      return pre + projectUrl(k);
+    }
+    dropped++;
+    return pre + url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "");
+  });
+  return { text: out, dropped, mapped };
 }

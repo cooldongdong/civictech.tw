@@ -170,6 +170,24 @@ html[data-theme="dark"] {
 }
 
 @layer components {
+  /* 面板裡會捲的區塊（搜尋結果、松鼠對話）共用的捲軸：細、圓頭、軌道透明，顏色跟著主題。
+     原生捲軸的灰軌道和框線在圓角面板裡很突兀。WebKit 那段給還不支援 scrollbar-color 的 Safari */
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .thin-scroll:hover { scrollbar-color: var(--ink-muted) transparent; }
+  @supports not (scrollbar-color: auto) {
+    .thin-scroll::-webkit-scrollbar { width: 10px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: var(--line-strong);
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background-clip: padding-box;
+    }
+  }
+
   .wrap {
     width: 100%;
     max-width: 76rem;

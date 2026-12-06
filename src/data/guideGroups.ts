@@ -17,6 +17,13 @@ export interface GuideGroup {
 
 export const guideGroups: GuideGroup[] = [
   {
+    key: "start",
+    title: "第一次來",
+    blurb: "還不認識 g0v？先從這裡知道社群在哪裡、怎麼加入。",
+    // 排最前面：其他三組都假設讀者已經有想做的事，這篇給還沒踏進社群的人
+    slugs: ["join-g0v"],
+  },
+  {
     key: "tools",
     title: "找工具",
     blurb: "想做一件事，先看看別人用什麼工具做過。",

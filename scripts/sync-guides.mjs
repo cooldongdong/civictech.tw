@@ -29,6 +29,7 @@ const SLUGS = {
   HkQhtOdvze: "regional-revitalization",
   Vrb2bjZNQ86sKYglOmUdrA: "maps-and-gis",
   KYwkcSOMSbKGu2BC2xhTrw: "ai-applications",
+  KZ_wsPoUTxmexFT9oHLM0Q: "join-g0v",
 };
 
 async function fetchMarkdown(url) {

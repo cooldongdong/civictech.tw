@@ -23,6 +23,9 @@ const summary = bySlug.get(guide.id)?.summary;
 const description = summary ?? `${title}——g0v 揪松團整理的公民科技行動指引。`;
 const synced = syncedAt.toISOString().slice(0, 10);
 
+// 作者照內文開頭的「作者：」那行：大多數篇是 Claire 寫的，但不是每一篇（例如新手參與那篇是揪松團編的）
+const byClaire = /^\* 作者：.*Claire/m.test(guide.body ?? "");
+
 // 這篇是別人寫的、CC BY 4.0 授權，搬進來的義務是把作者、授權、原文三樣講清楚。
 // 給機器讀的這一份也要講，不然 AI 引用時只會記得 civictech.tw。
 const jsonLd = {
@@ -33,7 +36,7 @@ const jsonLd = {
   inLanguage: "zh-Hant-TW",
   keywords: tags.join(", "),
   author: [
-    { "@type": "Person", name: "Claire Cheng", url: "https://claire-cheng.com/zh" },
+    ...(byClaire ? [{ "@type": "Person", name: "Claire Cheng", url: "https://claire-cheng.com/zh" }] : []),
     { "@type": "Organization", name: "g0v jothon 揪松團", url: "https://jothon.g0v.tw/about/" },
   ],
   license: "https://creativecommons.org/licenses/by/4.0/",

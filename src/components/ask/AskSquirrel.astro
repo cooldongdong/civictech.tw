@@ -45,7 +45,7 @@ const examples = [
       </button>
     </header>
 
-    <div class="ask-log" data-ask-log aria-live="polite">
+    <div class="ask-log thin-scroll" data-ask-log aria-live="polite">
       <div class="ask-msg bot">
         <p>嗨，我是黑客松鼠！跟我說你關心什麼事，我幫你從松果堆裡翻出相關的公民科技專案。</p>
       </div>
@@ -63,6 +63,7 @@ const examples = [
           maxlength={MAX_QUESTION}
           placeholder="問問看…"
           aria-label="你的問題"
+          class="thin-scroll"
           data-ask-input></textarea>
         <button type="submit" class="ask-send" aria-label="送出" data-ask-send>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
@@ -293,6 +294,65 @@ const examples = [
   .ask-msg.bot {
     align-self: flex-start;
   }
+  /* 回答下面的「相關資料」藥丸（這個 style 是 is:global，script 用 innerHTML 產的元素也吃得到） */
+  .ask-msg .ask-src {
+    margin-top: 0.6em;
+  }
+  .ask-msg .ask-src summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .ask-msg .ask-src summary::-webkit-details-marker { display: none; }
+  .ask-msg .ask-src summary:hover { color: var(--ink); border-color: var(--line-strong); }
+  .ask-msg .ask-src summary svg { transition: transform 0.15s ease; }
+  .ask-msg .ask-src[open] summary svg { transform: rotate(180deg); }
+  /* 蓋掉上面回答內文的列表樣式（項目符號、縮排、行距） */
+  .ask-msg .ask-src ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ask-msg .ask-src li,
+  .ask-msg .ask-src li + li { margin: 0; max-width: 100%; }
+  .ask-msg .ask-src-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    max-width: 100%;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  .ask-msg .ask-src-pill:hover { border-color: var(--accent); color: var(--accent); }
+  /* 長標題折成兩行會變成一顆扁圓：只排一行，太長用「…」，完整標題在 title 提示裡 */
+  .ask-msg .ask-src-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ask-msg .ask-src-kind {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+  }
   .ask-msg p {
     margin: 0 0 0.5em;
   }
@@ -428,7 +488,9 @@ const examples = [
 <script>
   import { MAX_QUESTION, MAX_TURNS } from "../../lib/ask";
 
-  type Turn = { role: "user" | "assistant"; content: string };
+  /** 檢索到的文件（後端 sourceOf 的格式）。只跟著回答存在前端，不會再送回後端 */
+  type Source = { title: string; url: string; kind: "project" | "guide" };
+  type Turn = { role: "user" | "assistant"; content: string; sources?: Source[] };
   type TurnstileApi = {
     render(el: HTMLElement, opts: Record<string, unknown>): string;
     execute(id: string): void;
@@ -511,12 +573,24 @@ const examples = [
     }
   }
 
+  // 回答下面的「相關資料」：預設收起來的一顆藥丸，點開是一排連結（學 ChatGPT 搜尋的「來源」）。
+  // 叫「相關資料」不叫「參考資料」：這是這次檢索到的文件，不保證回答都用到了
+  const KIND = { project: "專案", guide: "指引" } as const;
+  function sourcesHtml(list: Source[] | undefined, answer: string) {
+    // 回答裡一個站內專案／指引連結都沒有，就是松鼠說「沒找到」：這時候列出檢索到的東西只會跟回答打架
+    if (!list?.length || !/civictech\.tw\/[pg]\//.test(answer)) return "";
+    const items = list
+      .map((x) => `<li><a class="ask-src-pill" href="${esc(x.url)}" title="${esc(x.title)}"><span class="ask-src-kind">${KIND[x.kind] ?? ""}</span><span class="ask-src-title">${esc(x.title)}</span></a></li>`)
+      .join("");
+    return `<details class="ask-src"><summary>相關資料<span class="num">${list.length}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></summary><ul>${items}</ul></details>`;
+  }
+
   function addMsg(t: Turn) {
     const el = document.createElement("div");
     el.className = `ask-msg ${t.role === "user" ? "user" : "bot"}`;
     if (t.role === "user") el.textContent = t.content;
     else {
-      el.innerHTML = md(t.content);
+      el.innerHTML = md(t.content) + sourcesHtml(t.sources, t.content);
       fixLinks(el);
     }
     log.append(el);
@@ -599,6 +673,7 @@ const examples = [
     log.scrollTop = log.scrollHeight;
 
     let message: string | undefined;
+    let draft: HTMLElement | undefined; // 邊收邊顯示的那一則；失敗時要一起拿掉
     try {
       const token = await getToken();
       if (!token) throw new Error("沒有通過機器人驗證，請重新整理頁面再問一次。");
@@ -610,14 +685,62 @@ const examples = [
           messages: turns.slice(-MAX_TURNS * 2).map(({ role, content }) => ({ role, content })),
         }),
       });
-      const out = await res.json().catch(() => ({ ok: false }));
-      if (!out.ok) throw new Error(out.message ?? "松鼠一時想不起來，請再問一次。");
-      turns.push({ role: "assistant", content: out.answer });
+      // 開始串流前的錯誤（驗證、問題太長、額度）後端照舊回 JSON
+      if (!res.ok || !res.body || !(res.headers.get("Content-Type") ?? "").includes("ndjson")) {
+        const out = await res.json().catch(() => ({ ok: false }));
+        throw new Error(out.message ?? "松鼠一時想不起來，請再問一次。");
+      }
+
+      let text = "";
+      let painted = 0;
+      let answer: string | undefined;
+      let sources: Source[] = [];
+      // 跟著新字往下捲，但不捲過這則回答的開頭：長回答先讓人從第一行讀起
+      const follow = (el: HTMLElement) => {
+        log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, el.offsetTop - log.offsetTop - 8);
+      };
+      const paint = () => {
+        painted = 0;
+        if (!draft) {
+          thinking.remove();
+          draft = document.createElement("div");
+          draft.className = "ask-msg bot";
+          log.append(draft);
+        }
+        draft.innerHTML = md(text);
+        // 逐字版還沒經過後端的連結檢查：站外連結先顯示成純文字，等定稿再決定（改連專案頁或拆掉）
+        for (const link of draft.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+          if (link.hostname !== "civictech.tw" && link.hostname !== location.hostname) link.replaceWith(link.textContent ?? "");
+        }
+        fixLinks(draft);
+        follow(draft);
+      };
+
+      for await (const ev of ndjson(res.body)) {
+        if (ev.type === "found") {
+          // 不寫筆數：檢索固定回傳前 8 段文字，不代表找到 8 個相關專案，寫出來反而讓人以為回答漏了
+          thinking.innerHTML = `找到相關資料，整理中<span>.</span><span>.</span><span>.</span>`;
+        } else if (ev.type === "delta") {
+          text += String(ev.text ?? "");
+          // 一個 frame 最多重畫一次：字來得很密時不要每一小段都重排版
+          if (!painted) painted = requestAnimationFrame(paint);
+        } else if (ev.type === "done") {
+          answer = String(ev.answer ?? "");
+          sources = Array.isArray(ev.sources) ? (ev.sources as Source[]) : [];
+        } else if (ev.type === "error") {
+          throw new Error(String(ev.message ?? "松鼠一時想不起來，請再問一次。"));
+        }
+      }
+      if (painted) cancelAnimationFrame(painted);
+      if (!answer) throw new Error("松鼠一時想不起來，請再問一次。");
+
+      // 定稿：後端拆掉了編造的站內連結，用它取代逐字版，存進對話紀錄的也是它
+      turns.push({ role: "assistant", content: answer, sources });
       save();
       thinking.remove();
+      draft?.remove();
       const el = addMsg(turns.at(-1)!);
-      // 回答通常比畫面長：捲到回答的開頭，而不是最底下
-      log.scrollTop = el.offsetTop - log.offsetTop - 8;
+      follow(el);
     } catch (e) {
       message = e instanceof Error && e.message !== "turnstile" ? e.message : "連不上松鼠，請檢查網路再試一次。";
     } finally {
@@ -625,10 +748,11 @@ const examples = [
       send.disabled = false;
     }
     if (message) {
-      // 失敗的那一題不留在對話裡，放回輸入框讓人可以直接再送一次
+      // 失敗的那一題不留在對話裡，放回輸入框讓人可以直接再送一次；寫到一半的回答也一起拿掉
       turns.pop();
       save();
       thinking.remove();
+      draft?.remove();
       log.lastElementChild?.remove();
       const err = document.createElement("div");
       err.className = "ask-msg bot error";
@@ -638,6 +762,25 @@ const examples = [
       autosize();
       log.scrollTop = log.scrollHeight;
     }
+  }
+
+  /** 後端一行一個 JSON（見 functions/api/ask.ts 檔頭）。一行還沒收完就先留著，等下一段接上 */
+  async function* ndjson(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<string, unknown>> {
+    const reader = body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (line) yield JSON.parse(line);
+      }
+      if (done) break;
+    }
+    if (buf.trim()) yield JSON.parse(buf);
   }
 
   function autosize() {
