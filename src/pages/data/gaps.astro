@@ -1,0 +1,35 @@
+---
+import DataPage from "../../components/data/DataPage.astro";
+import ChartSection from "../../components/data/ChartSection.astro";
+import DemandSupply from "../../components/data/DemandSupply.astro";
+import { demandRows, GAP_THRESHOLD, isGap } from "../../lib/dataviz";
+import { SURVEY_RESPONDENTS } from "../../data/categories";
+
+const demand = demandRows();
+const gaps = demand.filter(isGap);
+const top = demand[0];
+---
+
+<DataPage title="大家想看的，跟社群做的" description="需求問卷裡大家最想先看的議題，對照台灣公民科技社群實際做了多少專案：哪裡缺人。" current="gaps">
+  <ChartSection
+    lead
+    id="gaps"
+    eyebrow="哪裡缺人"
+    title="大家想看的，跟社群做的"
+    columns={["議題", "想先看的人（%）", "需求名次", "專案數", "專案數名次"]}
+    rows={demand.map((r) => [r.name, r.demand, r.demandRank, r.supply, r.supplyRank])}
+    numeric={[1, 2, 3, 4]}
+  >
+    <p slot="lede">
+      2026-07 的需求問卷問了還沒做過專案的 {SURVEY_RESPONDENTS} 個人「想先看哪些議題的資料」。
+      最多人勾的是「{top.name}」（{top.demand}%），站上這一類有 {top.supply} 個專案。
+      {gaps.length > 0 && <>標成缺口的 {gaps.length} 類——{gaps.map((g) => `「${g.name}」`).join("")}——需求排在前面，專案數卻排在後面：想找地方出力，可以從這裡開始。</>}
+    </p>
+    <DemandSupply />
+    <p slot="foot">
+      問卷只問了 12 個議題，站上另外 5 類沒有需求數字，不在這張圖上。
+      「缺口」＝需求名次比專案數名次前面 {GAP_THRESHOLD} 名以上。問卷報告：
+      <a href="https://report.claire-cheng.com/#rec-1-2" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">report.claire-cheng.com</a>
+    </p>
+  </ChartSection>
+</DataPage>

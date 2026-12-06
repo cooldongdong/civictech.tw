@@ -2,8 +2,7 @@
 // 標籤：所有標籤照前綴分組，加上「哪些標籤常一起出現」的網絡圖。
 // 2026-12 從資料總覽搬出來：標籤清單在手機上佔了將近五屏，總覽頁只留一個入口卡片。
 // 每個標籤自己的專案清單在 /data/tag/<名稱>。
-import Base from "../../layouts/Base.astro";
-import ChartTip from "../../components/data/ChartTip.astro";
+import DataPage from "../../components/data/DataPage.astro";
 import ChartSection from "../../components/data/ChartSection.astro";
 import TagNetwork from "../../components/data/TagNetwork.astro";
 import { tagNetwork } from "../../lib/dataviz";
@@ -19,18 +18,11 @@ const tagListRows = tagsByGroup.flatMap((g) => g.tags.map((t) => [g.label, t.sho
 const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤：照前綴分組，看每個標籤底下有哪些專案、哪些標籤常一起出現。`;
 ---
 
-<Base title="標籤｜台灣公民科技資料庫" description={description} current="data">
-  <header class="pb-6 pt-28 sm:pt-32">
-    <div class="wrap">
-      <a href="/data" class="text-sm no-underline" style="color:var(--ink-muted)">← 資料總覽</a>
-      <h1 class="mt-5 mb-0 text-[1.9rem] font-semibold sm:text-[2.4rem]" style="color:var(--ink)">標籤</h1>
-    </div>
-  </header>
-
-  <div class="wrap pb-20">
+<DataPage title="標籤" description={description} current="tags">
     <ChartSection
+      lead
       id="tag-list"
-      eyebrow="分組"
+      eyebrow="標籤"
       title="所有標籤"
       columns={["分組", "標籤", "專案數"]}
       rows={tagListRows}
@@ -81,10 +73,7 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
         點旁的字是縮短過的名稱，滑過去看全名，點一下進到那個標籤的專案。
       </p>
     </ChartSection>
-  </div>
-
-  <ChartTip />
-</Base>
+</DataPage>
 
 <style>
   .tag-groups {

@@ -1,0 +1,35 @@
+---
+import DataPage from "../../components/data/DataPage.astro";
+import ChartSection from "../../components/data/ChartSection.astro";
+import SdgGrid from "../../components/data/SdgGrid.astro";
+import { impactCells } from "../../lib/dataviz";
+
+const impact = impactCells();
+const impactRows = [...impact.sdg, ...impact.extra].map((c) => [
+  c.isSdg ? `SDG ${c.num}` : `自訂 ${c.num}`,
+  c.name,
+  c.count,
+]);
+const sdgTotal = impact.sdg.reduce((s, c) => s + c.count, 0);
+const extraTotal = impact.extra.reduce((s, c) => s + c.count, 0);
+---
+
+<DataPage title="對應到哪幾個永續發展目標" description="台灣公民科技專案標的影響力類別：17 個聯合國永續發展目標，加上揪松團自己補的 3 類。" current="sdgs">
+  <ChartSection
+    lead
+    id="sdgs"
+    eyebrow="SDGs"
+    title="對應到哪幾個永續發展目標"
+    columns={["編號", "影響力類別", "專案數"]}
+    rows={impactRows}
+    numeric={[2]}
+  >
+    <p slot="lede">
+      Airtable 上每個專案都標了「影響力類別」：前 17 個是聯合國的永續發展目標（SDGs），
+      後 3 個是揪松團自己補的。SDGs 17 格加起來是 <span class="num">{sdgTotal}</span>，
+      自己補的 3 格就有 <span class="num">{extraTotal}</span>——很多公民科技專案做的是民主、資訊與開放資料，SDGs 沒有替它們留位置。
+    </p>
+    <SdgGrid />
+    <p slot="foot">一個專案可以標好幾個類別（{impact.multi} 個專案標了兩個以上），所以各格加總會比專案數多。</p>
+  </ChartSection>
+</DataPage>

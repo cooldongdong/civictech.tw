@@ -1,0 +1,24 @@
+---
+import DataPage from "../../components/data/DataPage.astro";
+import ChartSection from "../../components/data/ChartSection.astro";
+import Treemap from "../../components/data/Treemap.astro";
+import { categoryCounts } from "../../lib/dataviz";
+---
+
+<DataPage title="每一類有多少專案" description="台灣公民科技資料庫的專案，在站上 17 個議題分類裡各有多少個。" current="categories">
+  <ChartSection
+    lead
+    id="categories"
+    eyebrow="議題"
+    title="每一類有多少專案"
+    columns={["議題", "專案數"]}
+    rows={categoryCounts.map((c) => [c.name, c.count])}
+    numeric={[1]}
+  >
+    <p slot="lede">
+      一格是一個議題，面積是專案數。點任何一格，就會進到那一類的專案清單。
+    </p>
+    <Treemap />
+    <p slot="foot">分類是站上的「人話分類」草稿，規則與人工覆蓋清單見 GitHub 上的 <code>src/data/classification.ts</code>。</p>
+  </ChartSection>
+</DataPage>

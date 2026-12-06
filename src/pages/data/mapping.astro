@@ -1,0 +1,38 @@
+---
+import DataPage from "../../components/data/DataPage.astro";
+import ChartSection from "../../components/data/ChartSection.astro";
+import Sankey from "../../components/data/Sankey.astro";
+import { sankey } from "../../lib/dataviz";
+
+// 表格只要數字，版面參數隨便給
+const flows = sankey({ height: 100, left: 0, right: 100, nodeW: 1, pad: 0 })
+  .links.sort((a, b) => b.value - a.value)
+  .map((l) => [l.source.label, l.target.label, l.value]);
+// 一個影響力類別被拆到幾個人話分類——拆得越散，越靠人工覆蓋清單
+const split = new Map<string, number>();
+for (const [src] of flows) split.set(src as string, (split.get(src as string) ?? 0) + 1);
+const [mostSplit, mostSplitN] = [...split].sort((a, b) => b[1] - a[1])[0];
+---
+
+<DataPage title="從 SDGs 到站上的議題分類" description="站上的議題分類怎麼從 Airtable 的影響力類別重切而來。" current="mapping">
+  <ChartSection
+    lead
+    id="mapping"
+    eyebrow="分類怎麼來的"
+    title="從 SDGs 到站上的議題分類"
+    columns={["影響力類別", "站上的分類", "專案數"]}
+    rows={flows}
+    numeric={[2]}
+  >
+    <p slot="lede">
+      站上的 17 個分類不是 SDGs，是照 2026-07 需求問卷「想先看哪些議題」重切的。
+      左邊是原本的影響力類別，右邊是現在的分類，帶子越粗代表越多專案從左邊被分到右邊。
+      拆得最散的是「{mostSplit}」，被分到 {mostSplitN} 個分類。
+    </p>
+    <Sankey />
+    <p slot="foot">
+      每個專案只算它標的第一個影響力類別。對不上的專案靠一份人工覆蓋清單一筆一筆分，清單在 GitHub 上的
+      <code>src/data/classification.ts</code>，不同意哪一筆，改那一行就好。滑過任一類可以只看它的流向。
+    </p>
+  </ChartSection>
+</DataPage>
