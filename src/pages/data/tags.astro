@@ -7,7 +7,7 @@ import ChartSection from "../../components/data/ChartSection.astro";
 import TagNetwork from "../../components/data/TagNetwork.astro";
 import { tagNetwork } from "../../lib/dataviz";
 import { TAG_NET_H, TAG_NET_W } from "../../components/data/tagNetSize";
-import { allTags, tagPath, tagsByGroup } from "../../lib/tags";
+import { allTags, tagPath, tagShortName, tagsByGroup } from "../../lib/tags";
 
 const net = tagNetwork(TAG_NET_W, TAG_NET_H);
 // 表格列的是全部的組合，包含圖上省略的只一起出現過一次的
@@ -15,22 +15,46 @@ const tagRows = net.allPairs
   .sort((a, b) => b.weight - a.weight || a.a.localeCompare(b.a))
   .map((e) => [e.a, e.b, e.weight]);
 const tagListRows = tagsByGroup.flatMap((g) => g.tags.map((t) => [g.label, t.shortName, t.projects.length]));
+// 每組先露出幾個。144 種全攤開是一面牆，長尾（只有一兩筆專案的）收進「還有 N 種」
+const SHOW = 8;
 const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤：照前綴分組，看每個標籤底下有哪些專案、哪些標籤常一起出現。`;
 ---
 
 <DataPage title="標籤" description={description} current="tags">
     <ChartSection
       lead
-      id="tag-list"
+      id="tags"
       eyebrow="標籤"
+      title="哪些標籤常一起出現"
+      columns={["標籤", "標籤", "一起出現的專案數"]}
+      rows={tagRows}
+      numeric={[2]}
+    >
+      <p slot="lede">
+        除了議題分類，專案還可以貼標籤：比分類細，一個專案也可以貼好幾個。
+        兩個標籤貼在同一個專案上，就連一條線——它看得出議題之間的交界。
+        連得最廣的是「{tagShortName(net.hub.tag)}」，跟 {net.hub.degree} 個標籤一起出現過。
+      </p>
+      <TagNetwork />
+      <p slot="foot">
+        {net.tagged} 個專案有標籤，其中 {net.multiTagged} 個貼了兩個以上。
+        圖上只畫一起出現過 {net.minWeight} 次以上的組合（{net.edges.length} 組、{net.nodes.length} 種標籤）；
+        只一起出現過一次的 {net.omittedPairs} 組，以及從沒跟別的標籤一起出現過的 {net.isolated} 種標籤，沒有畫在圖上，完整的組合在下方表格。
+        點旁的字是縮短過的名稱，滑過去看全名，點一下進到那個標籤的專案。
+      </p>
+    </ChartSection>
+
+    <ChartSection
+      id="tag-list"
+      eyebrow="清單"
       title="所有標籤"
       columns={["分組", "標籤", "專案數"]}
       rows={tagListRows}
       numeric={[2]}
     >
       <p slot="lede">
-        除了議題分類，專案還可以貼標籤。標籤比分類細，一個專案也可以貼好幾個。
-        共有 {allTags.length} 種，照名稱的前綴分組：「對策」講用什麼方法解決，其他講是什麼主題。點一個標籤看它底下的專案。
+        共 {allTags.length} 種，照名稱的前綴分組：「對策」講用什麼方法解決，其他講是什麼主題。
+        每組先列專案最多的 {SHOW} 個，其他的展開才看得到。點一個標籤看它底下的專案。
       </p>
       <div class="tag-groups">
         {tagsByGroup.map((g) => (
@@ -40,7 +64,7 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
             </h3>
             <p class="tag-group-blurb">{g.blurb}</p>
             <ul>
-              {g.tags.map((t) => (
+              {g.tags.slice(0, SHOW).map((t) => (
                 <li>
                   <a href={tagPath(t.name)} title={t.name}>
                     {t.shortName}<span class="num">{t.projects.length}</span>
@@ -48,30 +72,23 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
                 </li>
               ))}
             </ul>
+            {g.tags.length > SHOW && (
+              <details class="tag-more">
+                <summary>還有 {g.tags.length - SHOW} 種</summary>
+                <ul>
+                  {g.tags.slice(SHOW).map((t) => (
+                    <li>
+                      <a href={tagPath(t.name)} title={t.name}>
+                        {t.shortName}<span class="num">{t.projects.length}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         ))}
       </div>
-    </ChartSection>
-
-    <ChartSection
-      id="tags"
-      eyebrow="關聯"
-      title="哪些標籤常一起出現"
-      columns={["標籤", "標籤", "一起出現的專案數"]}
-      rows={tagRows}
-      numeric={[2]}
-    >
-      <p slot="lede">
-        兩個標籤貼在同一個專案上，就連一條線——它看得出議題之間的交界。
-        連得最廣的是「{net.hub.tag}」，跟 {net.hub.degree} 個標籤一起出現過。
-      </p>
-      <TagNetwork />
-      <p slot="foot">
-        {net.tagged} 個專案有標籤，其中 {net.multiTagged} 個貼了兩個以上。
-        圖上只畫一起出現過 {net.minWeight} 次以上的組合（{net.edges.length} 組、{net.nodes.length} 種標籤）；
-        只一起出現過一次的 {net.omittedPairs} 組，以及從沒跟別的標籤一起出現過的 {net.isolated} 種標籤，沒有畫在圖上，完整的組合在下方表格。
-        點旁的字是縮短過的名稱，滑過去看全名，點一下進到那個標籤的專案。
-      </p>
     </ChartSection>
 </DataPage>
 
@@ -125,6 +142,18 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
   .tag-group a:focus-visible {
     border-color: var(--accent);
     color: var(--ink);
+  }
+  .tag-more {
+    margin-top: 0.5rem;
+  }
+  .tag-more summary {
+    width: fit-content;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+  .tag-more ul {
+    margin-top: 0.5rem;
   }
   .tag-group a .num {
     font-size: 0.72rem;
