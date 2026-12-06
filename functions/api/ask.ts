@@ -12,7 +12,7 @@
 // 還沒開始串流之前的錯誤（缺變數、Turnstile、問題太長、AI Search 回非 2xx）照舊回 JSON 與狀態碼。
 //
 // 知識庫是 build 時產出的 dist/ask-docs.json（見 src/pages/ask-docs.json.ts），
-// 由 scripts/upload-ask-docs.mjs 上傳。資料改了要重新上傳，機器人不會自己知道。
+// 由 scripts/upload-ask-docs.mjs 上傳；合併進 master 後 GitHub Action 會自動跑。
 //
 // 為什麼走 REST 而不是 binding：AI Search 的 Workers binding 文件沒有提到 Pages Functions，
 // REST 一定能用，而且每題只多一趟同機房的請求。

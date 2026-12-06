@@ -1,0 +1,50 @@
+# 黑客松鼠的知識庫跟著 master 走：master 上的專案資料或行動指引一變，就重新上傳到 Cloudflare AI Search。
+#
+# 只在 master 觸發，因為 preview 與正式站共用同一個 AI Search 實例，而對外的是 master。
+# 不接在 sync-data.mjs 後面：同步發生在 PR 分支上，那時資料還沒合併。
+#
+# 需要兩個 repo secret：CF_ACCOUNT_ID、AI_SEARCH_ADMIN_TOKEN（Account › AI Search:Edit）。
+# 一次約 15–20 分鐘，大部分時間花在逐份上傳。
+
+name: Upload knowledge base
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/data/**"
+      - "src/content/**"
+      - "src/content.config.ts"
+      - "src/lib/projects.ts"
+      - "src/lib/guides.ts"
+      - "src/pages/ask-docs.json.ts"
+      - "scripts/upload-ask-docs.mjs"
+      - ".github/workflows/upload-ask-docs.yml"
+  workflow_dispatch:
+
+# 連續合併時排隊跑，不中途取消：每次都是全部重傳，最後一次跑完就是最新的
+concurrency:
+  group: upload-ask-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: github.repository_owner == 'cooldongdong'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 只要 dist/ask-docs.json，不跑 pagefind
+      - run: npx astro build
+      - run: node scripts/upload-ask-docs.mjs
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          AI_SEARCH_ADMIN_TOKEN: ${{ secrets.AI_SEARCH_ADMIN_TOKEN }}

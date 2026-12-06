@@ -18,6 +18,8 @@ flowchart TD
   F[(HackMD<br/>行動指引原文)] -->|維護者手動跑 sync-guides.mjs| G[本 repo<br/>src/content/guides/]
   G --> E
   H[本 repo 的編輯判斷<br/>分類、文章分組] --> E
+  D -->|合併進 master 後自動上傳| J[黑客松鼠的知識庫<br/>Cloudflare AI Search]
+  G -->|合併進 master 後自動上傳| J
   E -->|專案頁「建議修改」| I[civictech-tw-data<br/>GitHub issue]
   I -->|自動開 PR，管理員合併| A
 ```
@@ -38,6 +40,7 @@ flowchart TD
 - **分類不在 Airtable 裡，也不在開放資料裡。** 站上的十七個議題分類是這個網站自己的編輯判斷，照 2026-07 公民科技需求問卷的議題領域切。專案怎麼歸類：先看人工覆蓋清單（`classification.ts` 的 `overrides`），沒有就取 Airtable 上**第一個**影響力類別對應過去。
 - **行動指引文章不在開放資料裡。** 只存在網站上。
 - **有兩個正本。** 專案在 Airtable，文章在 HackMD。
+- **黑客松鼠（右下角的問答機器人）的知識庫跟著 master 走，不跟著網頁走。** 專案資料或行動指引合併進 master 後，GitHub Action（`.github/workflows/upload-ask-docs.yml`）會重新產出知識庫、上傳到 Cloudflare AI Search，約 15–20 分鐘。preview 和正式站共用同一份知識庫，所以 preview 上的松鼠講的是 master 的資料。
 
 ### 已知會出錯的地方
 
@@ -46,11 +49,12 @@ flowchart TD
 1. **新專案會被預設規則分類，可能分錯。** 預設規則只看影響力類別，比問卷的分法粗。目前大約三分之一的專案是靠人工覆蓋才分對的；新專案沒有人工覆蓋。
 2. **一個專案標了多個影響力類別時，只取第一個。** 順序是 Airtable 決定的，沒有人判斷過。
 3. **HackMD 原文改了，網站不會知道。** 要有人重跑同步。
+4. **知識庫上傳失敗，松鼠會繼續講舊資料。** 對話框寫的專案數跟它實際認得的會對不上。失敗時 GitHub 會寄信給 repo 管理員；也可以在 Actions 頁手動重跑「Upload knowledge base」。
 
 會擋住部署的（刻意讓它失敗）：
 
-4. **專案在 Airtable 改名，覆蓋清單就對不上，build 會失敗。** 跑同步的人要先修好覆蓋清單。
-5. **同步進一篇新文章卻沒有分組，build 會失敗**，並指出是哪一篇。
+5. **專案在 Airtable 改名，覆蓋清單就對不上，build 會失敗。** 跑同步的人要先修好覆蓋清單。
+6. **同步進一篇新文章卻沒有分組，build 會失敗**，並指出是哪一篇。
 
 ## 二、專案介紹（AI insight）怎麼產生
 
