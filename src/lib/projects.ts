@@ -176,7 +176,8 @@ export const allProjects: Project[] = (raw.records as AirtableRecord[])
       github,
       document,
       facebook,
-      tags: (f["標籤"] ?? []).map((t: any) => t.name),
+      // 有幾個標籤名稱尾巴帶空白（「SEL / 情緒教育 」），不清掉的話網址和比對都會差一個字
+      tags: (f["標籤"] ?? []).map((t: any) => String(t.name).trim()).filter(Boolean),
       impactCategories,
       category,
       categoryCurated,
