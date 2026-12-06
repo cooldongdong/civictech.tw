@@ -4,11 +4,12 @@
 // 用法（先 npm run build，產出 dist/ask-docs.json）：
 //   CF_ACCOUNT_ID=... AI_SEARCH_ADMIN_TOKEN=... node scripts/upload-ask-docs.mjs [--dry-run]
 //
-// token 要有 Account › AI Search:Edit。這把是管理用的，只在本機用，不要放進 Pages。
+// token 要有 Account › AI Search:Edit。這把是管理用的，只放本機與 GitHub Actions 的 secret，不要放進 Pages。
 // Pages 上的 AI_SEARCH_TOKEN 只給 Run 權限。
 //
 // 做三件事：實例不存在就建一個 → 全部文件重新上傳 → 知識庫裡已經沒有的文件刪掉。
-// 什麼時候要跑：sync-data.mjs 或 sync-guides.mjs 之後。不跑的話，機器人講的是舊資料。
+// 平常不用手動跑：資料合併進 master 後，.github/workflows/upload-ask-docs.yml 會自動跑。
+// 要手動跑時，用 master 的資料跑。preview 和正式站共用同一個實例，以 master 為準。
 
 import { readFile } from "node:fs/promises";
 
