@@ -1,50 +1,89 @@
 ---
 // 標籤共現網絡：兩個標籤同時貼在同一個專案上，就連一條線；線越粗，一起出現的專案越多。
-// 點越大，貼了這個標籤的專案越多。滑過一個標籤，只亮它跟它的鄰居。
+// 點越大，貼了這個標籤的專案越多。滑過一個標籤，只亮它跟它的鄰居；點一下進到那個標籤的專案。
 //
-// 標籤在 Airtable 上是社群自由貼的，大多數專案只有一個標籤或沒有，所以這張網很稀——
-// 圖下照實寫出有多少標籤是孤島，不讓它看起來比實際更「連在一起」。
+// 2026-12 標籤從 58 種長到 146 種，全畫會糊成一團，所以只畫一起出現過兩次以上的組合，
+// 點旁的字也縮短成第一段（全名在提示框與表格）。省略了多少，圖下照實寫。
+//
+// 顏色只分兩類：「對策」（用什麼方法解決）用主色，其他主題標籤用中性色。
+// 試過照前綴分七色：網站色票彩度低，七色裡有好幾對分不出來（一般視覺 ΔE 只有 4），所以不做。
 import { tagNetwork } from "../../lib/dataviz";
+import { TAG_NET_H as H, TAG_NET_W as W } from "./tagNetSize";
 
-const W = 960;
-const H = 560;
 const { nodes, edges } = tagNetwork(W, H);
 ---
 
-<div class="net-scroll">
-  <svg viewBox={`0 0 ${W} ${H}`} class="net" role="img" aria-label="標籤之間的共同出現關係，詳細清單見下方表格">
-    <g>
-      {edges.map((e) => (
-        <line
-          class="edge"
-          x1={e.a.x}
-          y1={e.a.y}
-          x2={e.b.x}
-          y2={e.b.y}
-          stroke-width={1 + (e.weight - 1) * 1.5}
-          data-groups={`${e.a.id} ${e.b.id}`}
-        />
-      ))}
-    </g>
-    {nodes.map((n) => (
-      <g
-        class="tag"
-        tabindex="0"
-        data-groups={[n.id, ...n.neighbors].join(" ")}
-        data-tip-group={n.id}
-        data-tip-value={`${n.count} 個專案`}
-        data-tip-label={`標籤「${n.tag}」`}
-        data-tip-note={`跟 ${n.neighbors.length} 個標籤一起出現過`}
-      >
-        <circle class="hit" cx={n.x} cy={n.y} r={Math.max(12, n.r + 4)} />
-        <circle class="dot" cx={n.x} cy={n.y} r={n.r} />
-        <text x={n.x + n.r + 5} y={n.y} dominant-baseline="middle">{n.tag}</text>
+<div class="net-wrap">
+  <ul class="net-legend" aria-label="圖例">
+    <li><span class="swatch strategy"></span>對策（用什麼方法解決）</li>
+    <li><span class="swatch"></span>主題</li>
+  </ul>
+  <div class="net-scroll">
+    <svg viewBox={`0 0 ${W} ${H}`} class="net" role="img" aria-label="標籤之間的共同出現關係，詳細清單見下方表格">
+      <g>
+        {edges.map((e) => (
+          <line
+            class="edge"
+            x1={e.a.x}
+            y1={e.a.y}
+            x2={e.b.x}
+            y2={e.b.y}
+            stroke-width={1 + (e.weight - 2) * 0.8}
+            data-groups={`${e.a.id} ${e.b.id}`}
+          />
+        ))}
       </g>
-    ))}
-  </svg>
+      {nodes.map((n) => (
+        <a
+          href={n.href}
+          class:list={["tag", { strategy: n.strategy }]}
+          data-groups={[n.id, ...n.neighbors].join(" ")}
+          data-tip-group={n.id}
+          data-tip-value={`${n.count} 個專案`}
+          data-tip-label={`標籤「${n.tag}」`}
+          data-tip-note={`跟 ${n.neighbors.length} 個標籤一起出現過兩次以上`}
+        >
+          <circle class="hit" cx={n.x} cy={n.y} r={Math.max(12, n.r + 4)} />
+          <circle class="dot" cx={n.x} cy={n.y} r={n.r} />
+          <text x={n.x + n.r + 5} y={n.y} dominant-baseline="middle">{n.label}</text>
+        </a>
+      ))}
+    </svg>
+  </div>
 </div>
 
 <style>
+  /* 中性色驗證過：跟主色在亮、暗兩種背景都分得開（一般視覺 ΔE ≥ 15.9、色盲 ≥ 14.0），對背景對比 ≥ 3:1 */
+  .net-wrap {
+    --net-topic: #7d898e;
+  }
+  :global(html[data-theme="dark"]) .net-wrap {
+    --net-topic: #5c6870;
+  }
+  .net-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+  }
+  .net-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .swatch {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--net-topic);
+  }
+  .swatch.strategy {
+    background: var(--accent);
+  }
   .net-scroll {
     overflow-x: auto;
     margin-inline: -1rem;
@@ -61,9 +100,12 @@ const { nodes, edges } = tagNetwork(W, H);
     transition: stroke 0.15s ease, opacity 0.15s ease;
   }
   .dot {
-    fill: var(--accent);
+    fill: var(--net-topic);
     stroke: var(--paper);
     stroke-width: 2;
+  }
+  .strategy .dot {
+    fill: var(--accent);
   }
   .hit {
     fill: transparent;
@@ -78,6 +120,7 @@ const { nodes, edges } = tagNetwork(W, H);
   }
   .tag {
     outline: none;
+    cursor: pointer;
     transition: opacity 0.15s ease;
   }
   :global([data-hovering]) .tag,

@@ -11,6 +11,8 @@ import TagNetwork from "../../components/data/TagNetwork.astro";
 import { stats } from "../../lib/projects";
 import { categoryCounts, demandRows, repoActivity, tagNetwork, GAP_THRESHOLD, impactCells, isGap, outsideSdg, projects, sankey } from "../../lib/dataviz";
 import { SURVEY_RESPONDENTS } from "../../data/categories";
+import { TAG_NET_H, TAG_NET_W } from "../../components/data/tagNetSize";
+import { allTags, tagPath, tagsByGroup } from "../../lib/tags";
 
 const description = `用幾張圖看台灣公民科技資料庫：${projects.length} 個專案分在哪些議題、對應哪些 SDGs、哪裡最缺人。`;
 
@@ -51,10 +53,12 @@ const repoTiles = [
   { n: repo.archived, label: "個已經封存" },
 ];
 
-const net = tagNetwork(960, 560);
-const tagRows = net.edges
-  .sort((a, b) => b.weight - a.weight || a.a.tag.localeCompare(b.a.tag))
-  .map((e) => [e.a.tag, e.b.tag, e.weight]);
+const net = tagNetwork(TAG_NET_W, TAG_NET_H);
+// 表格列的是全部的組合，包含圖上省略的只一起出現過一次的
+const tagRows = net.allPairs
+  .sort((a, b) => b.weight - a.weight || a.a.localeCompare(b.a))
+  .map((e) => [e.a, e.b, e.weight]);
+const tagListRows = tagsByGroup.flatMap((g) => g.tags.map((t) => [g.label, t.shortName, t.projects.length]));
 ---
 
 <Base title="資料總覽｜台灣公民科技資料庫" description={description} current="data">
@@ -185,6 +189,39 @@ const tagRows = net.edges
     </ChartSection>
 
     <ChartSection
+      id="tag-list"
+      eyebrow="標籤"
+      title="所有標籤"
+      columns={["分組", "標籤", "專案數"]}
+      rows={tagListRows}
+      numeric={[2]}
+    >
+      <p slot="lede">
+        除了議題分類，專案還可以貼標籤。標籤比分類細，一個專案也可以貼好幾個。
+        共有 {allTags.length} 種，照名稱的前綴分組：「對策」講用什麼方法解決，其他講是什麼主題。點一個標籤看它底下的專案。
+      </p>
+      <div class="tag-groups">
+        {tagsByGroup.map((g) => (
+          <div class="tag-group">
+            <h3>
+              {g.label}<span class="num">{g.tags.length} 種</span>
+            </h3>
+            <p class="tag-group-blurb">{g.blurb}</p>
+            <ul>
+              {g.tags.map((t) => (
+                <li>
+                  <a href={tagPath(t.name)} title={t.name}>
+                    {t.shortName}<span class="num">{t.projects.length}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </ChartSection>
+
+    <ChartSection
       id="tags"
       eyebrow="標籤"
       title="哪些標籤常一起出現"
@@ -193,16 +230,75 @@ const tagRows = net.edges
       numeric={[2]}
     >
       <p slot="lede">
-        除了分類，專案還可以貼自由標籤。兩個標籤貼在同一個專案上，就連一條線——
-        它看得出議題之間的交界。連得最廣的是「{net.hub.tag}」，跟 {net.hub.neighbors.length} 個標籤一起出現過。
+        兩個標籤貼在同一個專案上，就連一條線——它看得出議題之間的交界。
+        連得最廣的是「{net.hub.tag}」，跟 {net.hub.degree} 個標籤一起出現過。
       </p>
       <TagNetwork />
       <p slot="foot">
-        標籤是社群自由貼的，還很稀：{net.tagged} 個專案有標籤，其中只有 {net.multiTagged} 個貼了兩個以上。
-        {net.totalTags} 種標籤裡，有 {net.isolated} 種從沒跟別的標籤一起出現過，沒有畫在圖上。
+        {net.tagged} 個專案有標籤，其中 {net.multiTagged} 個貼了兩個以上。
+        圖上只畫一起出現過 {net.minWeight} 次以上的組合（{net.edges.length} 組、{net.nodes.length} 種標籤）；
+        只一起出現過一次的 {net.omittedPairs} 組，以及從沒跟別的標籤一起出現過的 {net.isolated} 種標籤，沒有畫在圖上，完整的組合在下方表格。
+        點旁的字是縮短過的名稱，滑過去看全名，點一下進到那個標籤的專案。
       </p>
     </ChartSection>
   </div>
 
   <ChartTip />
 </Base>
+
+<style>
+  .tag-groups {
+    display: grid;
+    gap: 1.75rem;
+  }
+  .tag-group h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .tag-group h3 .num {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+  .tag-group-blurb {
+    margin: 0.25rem 0 0.75rem;
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+  }
+  .tag-group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tag-group a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    max-width: 100%;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.85rem;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .tag-group a:hover,
+  .tag-group a:focus-visible {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .tag-group a .num {
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+  }
+</style>

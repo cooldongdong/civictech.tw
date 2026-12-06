@@ -8,6 +8,7 @@
 
 import { categories, categoryBySlug, surveyRate, type CategorySlug } from "../data/categories";
 import { listedProjects } from "./projects";
+import { tagGraphLabel, tagGroup, tagPath } from "./tags";
 import githubData from "../data/github.json";
 
 export const projects = listedProjects;
@@ -420,6 +421,11 @@ export interface TagNode {
   y: number;
   r: number;
   neighbors: string[];
+  /** 圖上顯示的短名稱；全名在 tag */
+  label: string;
+  /** 「對策」這組的標籤，圖上用主色，其他用中性色 */
+  strategy: boolean;
+  href: string;
 }
 
 export interface TagEdge {
@@ -429,13 +435,14 @@ export interface TagEdge {
 }
 
 /**
- * 兩個標籤同時貼在同一個專案上，就連一條線。只畫至少連到一個別人的標籤；
- * 從來沒跟別的標籤一起出現過的另外計數。
+ * 兩個標籤同時貼在同一個專案上，就連一條線。只畫一起出現過 minWeight 次以上的組合：
+ * 2026-12 標籤從 58 種長到 146 種，全畫的話 128 個點、311 條線擠在一起，其中七成的線只出現過一次。
+ * 省略的組合照樣列在 allPairs（資料總覽的表格用），圖下也寫出省略了多少。
  *
  * 版面用最陽春的 force-directed（Fruchterman–Reingold），在 build 時跑完。
  * 起始位置是固定的圓周排列，不用亂數——每次 build 長得一樣，diff 才不會整張圖亂跳。
  */
-export function tagNetwork(width: number, height: number) {
+export function tagNetwork(width: number, height: number, minWeight = 2) {
   const count = new Map<string, number>();
   const pairs = new Map<string, number>();
   for (const p of projects) {
@@ -448,7 +455,20 @@ export function tagNetwork(width: number, height: number) {
       }
   }
 
-  const connected = [...new Set([...pairs.keys()].flatMap((k) => k.split("\u0000")))].sort(
+  const allPairs = [...pairs].map(([key, weight]) => {
+    const [a, b] = key.split("\u0000");
+    return { a, b, weight };
+  });
+  // 「連得最廣」用全部的組合算，不受圖上省略的影響
+  const degree = new Map<string, number>();
+  for (const { a, b } of allPairs) {
+    degree.set(a, (degree.get(a) ?? 0) + 1);
+    degree.set(b, (degree.get(b) ?? 0) + 1);
+  }
+  const hubTag = [...degree].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+  const kept = new Map([...pairs].filter(([, w]) => w >= minWeight));
+
+  const connected = [...new Set([...kept.keys()].flatMap((k) => k.split("\u0000")))].sort(
     (a, b) => count.get(b)! - count.get(a)! || a.localeCompare(b),
   );
   const nodes = new Map<string, TagNode>(
@@ -462,13 +482,16 @@ export function tagNetwork(width: number, height: number) {
           count: count.get(tag)!,
           x: width / 2 + Math.cos(angle) * width * 0.3,
           y: height / 2 + Math.sin(angle) * height * 0.3,
-          r: 4 + Math.sqrt(count.get(tag)!) * 2.6,
+          r: 4 + Math.sqrt(count.get(tag)!) * 2.2,
           neighbors: [],
+          label: tagGraphLabel(tag),
+          strategy: tagGroup(tag) === "對策",
+          href: tagPath(tag),
         },
       ];
     }),
   );
-  const edges: TagEdge[] = [...pairs].map(([key, weight]) => {
+  const edges: TagEdge[] = [...kept].map(([key, weight]) => {
     const [a, b] = key.split("\u0000");
     nodes.get(a)!.neighbors.push(nodes.get(b)!.id);
     nodes.get(b)!.neighbors.push(nodes.get(a)!.id);
@@ -499,7 +522,8 @@ export function tagNetwork(width: number, height: number) {
       const ox = e.a.x - e.b.x;
       const oy = e.a.y - e.b.y;
       const d = Math.max(1, Math.hypot(ox, oy));
-      const f = (d * d) / k;
+      // 連很多條線的點（例如「群眾外包」）每條線的拉力打折，不然它會把幾十個鄰居全吸成一坨
+      const f = (d * d) / k / Math.sqrt(Math.max(e.a.neighbors.length, e.b.neighbors.length));
       dx.set(e.a, dx.get(e.a)! - (ox / d) * f);
       dy.set(e.a, dy.get(e.a)! - (oy / d) * f);
       dx.set(e.b, dx.get(e.b)! + (ox / d) * f);
@@ -507,8 +531,9 @@ export function tagNetwork(width: number, height: number) {
     }
     for (const n of list) {
       // 往中心拉一點，不然沒連在一起的小群會一路飄出畫面
-      dx.set(n, dx.get(n)! + (width / 2 - n.x) * 0.05 * k * 0.1);
-      dy.set(n, dy.get(n)! + (height / 2 - n.y) * 0.05 * k * 0.1);
+      // 2026-12 調強三倍：圖變大之後，兩三個點的小群會被推到最邊緣，中間留一大片空白
+      dx.set(n, dx.get(n)! + (width / 2 - n.x) * 0.15 * k * 0.1);
+      dy.set(n, dy.get(n)! + (height / 2 - n.y) * 0.15 * k * 0.1);
       const d = Math.max(1, Math.hypot(dx.get(n)!, dy.get(n)!));
       n.x += (dx.get(n)! / d) * Math.min(d, temp);
       n.y += (dy.get(n)! / d) * Math.min(d, temp);
@@ -531,7 +556,7 @@ export function tagNetwork(width: number, height: number) {
   const LABEL_CH = 12.5;
   const box = (n: TagNode) => ({
     l: n.x - n.r - 2,
-    r: n.x + n.r + 5 + n.tag.length * LABEL_CH + 2,
+    r: n.x + n.r + 5 + n.label.length * LABEL_CH + 2,
     t: n.y - Math.max(n.r, 9) - 2,
     b: n.y + Math.max(n.r, 9) + 2,
   });
@@ -557,21 +582,24 @@ export function tagNetwork(width: number, height: number) {
         }
       }
     for (const n of list) {
-      n.x = Math.min(Math.max(n.x, PAD), width - PAD - n.tag.length * LABEL_CH);
+      n.x = Math.min(Math.max(n.x, PAD), width - PAD - n.label.length * LABEL_CH);
       n.y = Math.min(Math.max(n.y, PAD), height - PAD);
     }
     if (!moved) break;
   }
 
-  const hub = [...list].sort((a, b) => b.neighbors.length - a.neighbors.length)[0];
   return {
     nodes: list,
     edges,
-    hub,
+    hub: { tag: hubTag?.[0] ?? "", degree: hubTag?.[1] ?? 0 },
+    allPairs,
+    minWeight,
+    omittedPairs: allPairs.length - edges.length,
     tagged: projects.filter((p) => p.tags.length > 0).length,
     multiTagged: projects.filter((p) => new Set(p.tags).size > 1).length,
     totalTags: count.size,
-    isolated: count.size - list.length,
+    // 從沒跟別的標籤一起出現過的（不含只是組合次數不夠、被省略的）
+    isolated: count.size - degree.size,
   };
 }
 
