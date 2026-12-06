@@ -5,6 +5,7 @@ import { listedProjects, projectsByCategory } from "../../lib/projects";
 import { categoryBySlug } from "../../data/categories";
 import { parseImpact } from "../../lib/dataviz";
 import { editPath, suggestEditEnabled } from "../../lib/suggest";
+import { tagPath } from "../../lib/tags";
 
 export function getStaticPaths() {
   return listedProjects.map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
@@ -169,7 +170,14 @@ const jsonLd = {
           {project.tags.length > 0 && (
             <div>
               <dt data-pagefind-ignore class="mb-1 text-xs">標籤</dt>
-              <dd class="m-0" style="color:var(--ink-2)">{project.tags.join("・")}</dd>
+              <dd class="m-0" style="color:var(--ink-2)">
+                {project.tags.map((t, i) => (
+                  <>
+                    {i > 0 && "・"}
+                    <a href={tagPath(t)} style="color:inherit">{t}</a>
+                  </>
+                ))}
+              </dd>
             </div>
           )}
 

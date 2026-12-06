@@ -1,0 +1,54 @@
+---
+// 資料總覽的子頁外框：上方「← 資料總覽」、主角是一張完整的圖（ChartSection lead）、最下面一排去其他子頁的連結。
+// 2026-12 資料總覽從一頁長卷（桌機 8.6 屏、手機 15 屏）改成「卡片入口＋子頁」，每張圖一頁。
+import Base from "../../layouts/Base.astro";
+import ChartTip from "./ChartTip.astro";
+import { DATA_PAGES } from "./dataPages";
+
+interface Props {
+  title: string;
+  description: string;
+  /** 目前這一頁，對應 DATA_PAGES 的 key */
+  current: string;
+}
+const { title, description, current } = Astro.props;
+const others = DATA_PAGES.filter((p) => p.key !== current);
+---
+
+<Base title={`${title}｜資料總覽｜台灣公民科技資料庫`} description={description} current="data">
+  <div class="wrap pb-16 pt-28 sm:pt-32">
+    <a href="/data" class="text-sm no-underline" style="color:var(--ink-muted)">← 資料總覽</a>
+    <div class="mt-6">
+      <slot />
+    </div>
+  </div>
+
+  <nav class="wrap pb-20" aria-label="資料總覽的其他圖">
+    <h2 class="m-0 text-sm font-semibold" style="color:var(--ink-2)">換一種方式看</h2>
+    <ul class="mt-3 flex list-none flex-wrap gap-2 p-0">
+      {others.map((p) => (
+        <li><a class="other" href={p.href}>{p.label}</a></li>
+      ))}
+    </ul>
+  </nav>
+
+  <ChartTip />
+</Base>
+
+<style>
+  .other {
+    display: inline-block;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+  .other:hover,
+  .other:focus-visible {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+</style>

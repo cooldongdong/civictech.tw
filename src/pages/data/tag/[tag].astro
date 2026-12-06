@@ -1,0 +1,84 @@
+---
+// 一個標籤底下有哪些專案。從資料總覽的標籤清單、標籤網絡圖，或專案頁上的標籤點進來。
+//
+// 跟分類頁 /c/[slug] 是兩種切法：分類頁一個專案只會出現在一類，
+// 這裡一個專案貼了幾個標籤，就會出現在幾頁。所以每張卡片都標出它在站上歸哪一類。
+import Base from "../../../layouts/Base.astro";
+import ProjectCard from "../../../components/ProjectCard.astro";
+import { allTags, tagPath, TAG_GROUPS, type TagEntry } from "../../../lib/tags";
+
+export function getStaticPaths() {
+  return allTags.map((t) => ({ params: { tag: t.slug }, props: { tag: t } }));
+}
+
+const { tag } = Astro.props as { tag: TagEntry };
+// 有簡介的排前面，理由同分類頁
+const sorted = [...tag.projects].sort((a, b) => Number(!!b.intro) - Number(!!a.intro));
+const group = TAG_GROUPS.find((g) => g.key === tag.group)!;
+const title = `標籤「${tag.shortName}」｜台灣公民科技資料庫`;
+const description = `貼了標籤「${tag.name}」的 ${tag.projects.length} 個台灣公民科技專案。`;
+
+// 同一組裡專案數相近的其他標籤，給讀者往旁邊走的路
+const siblings = allTags.filter((t) => t.group === tag.group && t.name !== tag.name).slice(0, 12);
+---
+
+<Base title={title} description={description} current="data">
+  <header class="pb-10 pt-28 sm:pt-32">
+    <div class="wrap">
+      <a href="/data/tags" class="text-sm no-underline" style="color:var(--ink-muted)">← 所有標籤</a>
+      <p class="mt-5 mb-0 text-sm" style="color:var(--ink-muted)">標籤・{group.label}</p>
+      <div class="mt-1 flex flex-wrap items-end gap-x-5 gap-y-2">
+        <h1 class="m-0 text-[1.9rem] font-semibold sm:text-[2.4rem]" style="color:var(--ink)">{tag.shortName}</h1>
+        <span class="num text-[1.6rem]" style="color:var(--accent)">{tag.projects.length}</span>
+      </div>
+      <p class="mt-4 max-w-[60ch] text-[0.95rem] leading-relaxed" style="color:var(--ink-muted)">
+        Airtable 上「標籤」欄貼了「{tag.name}」的專案。
+        一個專案可以貼好幾個標籤，所以同一個專案可能也出現在別的標籤頁。卡片上方標的是它在站上歸的議題分類。
+      </p>
+    </div>
+  </header>
+
+  <div class="wrap pb-12">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {sorted.map((p, i) => <ProjectCard project={p} index={i} showCategory />)}
+    </div>
+  </div>
+
+  {siblings.length > 0 && (
+    <nav class="wrap pb-20" aria-label={`「${group.label}」的其他標籤`}>
+      <h2 class="m-0 text-sm font-semibold" style="color:var(--ink-2)">「{group.label}」的其他標籤</h2>
+      <ul class="mt-3 flex list-none flex-wrap gap-2 p-0">
+        {siblings.map((t) => (
+          <li>
+            <a class="tag-chip" href={tagPath(t.name)}>
+              {t.shortName}<span class="num">{t.projects.length}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )}
+</Base>
+
+<style>
+  .tag-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+  .tag-chip:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .tag-chip .num {
+    color: var(--ink-muted);
+    font-size: 0.75rem;
+  }
+</style>

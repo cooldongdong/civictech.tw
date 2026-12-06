@@ -13,14 +13,17 @@ interface Props {
   rows: (string | number)[][];
   /** 數字欄靠右對齊；傳欄位索引 */
   numeric?: number[];
+  /** 子頁上這一區就是整頁的主角，標題用 h1、上方不畫分隔線 */
+  lead?: boolean;
 }
 
-const { id, eyebrow, title, columns, rows, numeric = [] } = Astro.props;
+const { id, eyebrow, title, columns, rows, numeric = [], lead = false } = Astro.props;
+const Heading = lead ? "h1" : "h2";
 ---
 
-<section id={id} class="chart-section rise" data-chart>
+<section id={id} class:list={["chart-section rise", { lead }]} data-chart>
   <p class="eyebrow num">{eyebrow}</p>
-  <h2 class="chart-title">{title}</h2>
+  <Heading class="chart-title">{title}</Heading>
   <div class="chart-lede"><slot name="lede" /></div>
   <div class="chart-body"><slot /></div>
   <div class="chart-foot"><slot name="foot" /></div>
@@ -45,6 +48,10 @@ const { id, eyebrow, title, columns, rows, numeric = [] } = Astro.props;
   .chart-section {
     padding-block: 3.5rem;
     border-top: 1px solid var(--line);
+  }
+  .chart-section.lead {
+    padding-top: 0;
+    border-top: 0;
   }
   .eyebrow {
     margin: 0;

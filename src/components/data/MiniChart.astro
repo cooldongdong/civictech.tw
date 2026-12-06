@@ -1,0 +1,173 @@
+---
+// 資料總覽卡片上的小圖。只留形狀：沒有字、沒有座標軸、不能滑過看數字。
+// 讀數字的事交給卡片上那一句結論，以及點進去的子頁（完整的圖＋表格），所以這裡整張 aria-hidden。
+//
+// 不是把大圖縮小：大圖縮成卡片大小，字與細線都會糊成一團。每一種都另外畫，
+// 但版面計算盡量沿用大圖的函式（squarify、sankey、tagNetwork），形狀才對得上點進去看到的那張。
+import { categoryCounts, demandRows, impactCells, isGap, repoActivity, sankey, squarify } from "../../lib/dataviz";
+import { tagNetwork } from "../../lib/dataviz";
+import { TAG_NET_H, TAG_NET_W } from "./tagNetSize";
+
+interface Props {
+  kind: "categories" | "sdgs" | "mapping" | "gaps" | "repos" | "tags";
+}
+const { kind } = Astro.props;
+
+const W = 320;
+const H = 180;
+---
+
+<svg class="mini" viewBox={kind === "tags" ? `0 0 ${TAG_NET_W} ${TAG_NET_H}` : `0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+  {kind === "categories" && (() => {
+    const rects = squarify(categoryCounts.map((c) => c.count), W, H);
+    return rects.map((r, i) => (
+      <rect x={r.x + 1} y={r.y + 1} width={Math.max(0, r.w - 2)} height={Math.max(0, r.h - 2)} rx="3" style={`fill:var(--c-${categoryCounts[i].slug})`} />
+    ));
+  })()}
+
+  {kind === "sdgs" && (() => {
+    const { sdg, extra } = impactCells();
+    const cells = [...sdg, ...extra];
+    const max = Math.max(...cells.map((c) => c.count));
+    const COLS = 5;
+    const ROWS = Math.ceil(cells.length / COLS);
+    const G = 4;
+    const cw = (W - G * (COLS - 1)) / COLS;
+    const ch = (H - G * (ROWS - 1)) / ROWS;
+    return cells.map((c, i) => (
+      <rect
+        x={(i % COLS) * (cw + G)}
+        y={Math.floor(i / COLS) * (ch + G)}
+        width={cw}
+        height={ch}
+        rx="3"
+        class:list={["sdg", { extra: !c.isSdg }]}
+        style={`--mix:${c.count === 0 ? 0 : Math.round(8 + (c.count / max) * 82)}%`}
+      />
+    ));
+  })()}
+
+  {kind === "mapping" && (() => {
+    const NODE = 6;
+    const L = 8;
+    const R = W - 8;
+    const { sources, targets, links } = sankey({ height: H, left: L, right: R, nodeW: NODE, pad: 3 });
+    const x0 = L + NODE;
+    const x1 = R - NODE;
+    const mx = (x0 + x1) / 2;
+    return (
+      <>
+        {links.map((l) => (
+          <path
+            d={`M${x0},${l.y0} C${mx},${l.y0} ${mx},${l.y1} ${x1},${l.y1}`}
+            fill="none"
+            stroke-width={Math.max(1, l.w)}
+            style={`stroke:var(--c-${l.targetSlug});stroke-opacity:.45`}
+          />
+        ))}
+        {sources.map((n) => <rect x={n.x} y={n.y} width={NODE} height={Math.max(1, n.h)} rx="1.5" class="node" />)}
+        {targets.map(({ slug, node: n }) => <rect x={n.x} y={n.y} width={NODE} height={Math.max(1, n.h)} rx="1.5" style={`fill:var(--c-${slug})`} />)}
+      </>
+    );
+  })()}
+
+  {kind === "gaps" && (() => {
+    // 斜線圖：左邊是需求名次，右邊是專案數名次。往下斜得越多，越是「想看的人多、做的人少」
+    const rows = demandRows();
+    const n = rows.length;
+    const TOP = 30;
+    const PAD = 10;
+    const y = (rank: number) => TOP + ((rank - 1) / Math.max(1, n - 1)) * (H - TOP - PAD);
+    const XL = 80;
+    const XR = W - 80;
+    const sorted = [...rows].sort((a, b) => Number(isGap(a)) - Number(isGap(b)));
+    // 斜線圖沒有兩端的名字就讀不懂，這是小圖裡唯一留字的地方
+    const heads = [
+      <text x={XL} y="14" text-anchor="middle" class="mini-head">想看的人</text>,
+      <text x={XR} y="14" text-anchor="middle" class="mini-head">做的專案</text>,
+    ];
+    return heads.concat(sorted.map((r) => {
+      const gap = isGap(r);
+      return (
+        <g class:list={["slope", { gap }]}>
+          <line x1={XL} y1={y(r.demandRank)} x2={XR} y2={y(r.supplyRank)} />
+          <circle cx={XL} cy={y(r.demandRank)} r="4" />
+          <circle cx={XR} cy={y(r.supplyRank)} r="4" />
+        </g>
+      );
+    }));
+  })()}
+
+  {kind === "repos" && (() => {
+    const { byYear } = repoActivity();
+    const max = Math.max(...byYear.map((y) => y.items.length));
+    const G = 4;
+    const bw = (W - G * (byYear.length - 1)) / byYear.length;
+    const last = byYear[byYear.length - 1].year;
+    return byYear.map((y, i) => {
+      const h = y.items.length === 0 ? 0 : Math.max(3, (y.items.length / max) * (H - 4));
+      return <rect x={i * (bw + G)} y={H - h} width={bw} height={h} rx="3" class:list={["bar", { latest: y.year === last }]} />;
+    });
+  })()}
+
+  {kind === "tags" && (() => {
+    // 直接用大圖的版面（同一組座標），只畫點和線，不放字
+    const { nodes, edges } = tagNetwork(TAG_NET_W, TAG_NET_H);
+    return (
+      <>
+        {/* 大圖座標縮到卡片大約是 0.3 倍，線寬與點要放大才看得到 */}
+        {edges.map((e) => <line x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} class="edge" stroke-width={4 + (e.weight - 2) * 2} />)}
+        {nodes.map((nd) => <circle cx={nd.x} cy={nd.y} r={nd.r + 4} class:list={["dot", { strategy: nd.strategy }]} />)}
+      </>
+    );
+  })()}
+</svg>
+
+<style>
+  .mini {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .sdg {
+    fill: color-mix(in srgb, var(--accent) var(--mix), var(--surface-2));
+  }
+  .node {
+    fill: var(--ink-muted);
+  }
+  .slope line {
+    stroke: var(--line-strong);
+    stroke-width: 2;
+  }
+  .slope circle {
+    fill: var(--line-strong);
+  }
+  .slope.gap line {
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .slope.gap circle {
+    fill: var(--accent);
+  }
+  .bar {
+    fill: color-mix(in srgb, var(--accent) 45%, var(--surface-2));
+  }
+  .bar.latest {
+    fill: var(--accent);
+  }
+  .edge {
+    stroke: var(--ink-muted);
+    stroke-opacity: 0.45;
+  }
+  .mini-head {
+    font-size: 12px;
+    fill: var(--ink-muted);
+  }
+  .dot {
+    fill: var(--ink-muted);
+  }
+  .dot.strategy {
+    fill: var(--accent);
+  }
+</style>
