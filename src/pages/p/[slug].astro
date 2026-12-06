@@ -126,8 +126,8 @@ const jsonLd = {
               {project.links.length > 0 ? "下面的連結是目前資料庫裡有的全部。" : "資料庫裡目前只有它的名字。"}
             </p>
             <p class="mb-0 mt-3 text-sm" style="color:var(--ink-muted)">
-              你認識這個專案嗎？{suggestEditEnabled && <><a href={editUrl} style="color:var(--accent)">幫它補一句話</a>，或</>}
-              直接寫信給 <a href="https://jothon.g0v.tw/about/" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">jothon</a>。
+              你認識這個專案嗎？{suggestEditEnabled && <><a href={editUrl} class="text-link">幫它補一句話</a>，或</>}
+              直接寫信給 <a href="https://jothon.g0v.tw/about/" target="_blank" rel="noopener noreferrer" class="text-link">jothon</a>。
             </p>
           </div>
         )}
@@ -163,7 +163,7 @@ const jsonLd = {
           <div>
             <dt data-pagefind-ignore class="mb-1 text-xs" style="color:var(--ink-muted)">議題分類</dt>
             <dd class="m-0">
-              <a href={`/c/${category.slug}`} style={`color:var(--c-${category.slug})`}>{category.name}</a>
+              <a href={`/c/${category.slug}`} class="text-link" style={`color:var(--c-${category.slug})`}>{category.name}</a>
             </dd>
           </div>
 
@@ -174,7 +174,7 @@ const jsonLd = {
                 {project.tags.map((t, i) => (
                   <>
                     {i > 0 && "・"}
-                    <a href={tagPath(t)} style="color:inherit">{t}</a>
+                    <a href={tagPath(t)} class="text-link">{t}</a>
                   </>
                 ))}
               </dd>
@@ -188,7 +188,7 @@ const jsonLd = {
                 {project.impactCategories.map((c, i) => (
                   <>
                     {i > 0 && "、"}
-                    <a href={`/data/sdg/${parseImpact(c).num}`} style="color:var(--accent)">{c}</a>
+                    <a href={`/data/sdg/${parseImpact(c).num}`} class="text-link">{c}</a>
                   </>
                 ))}
               </dd>
@@ -199,7 +199,7 @@ const jsonLd = {
             <div data-pagefind-ignore>
               <dt class="mb-1 text-xs">這筆資料有錯或過時？</dt>
               <dd class="m-0">
-                <a href={editUrl} style="color:var(--accent)">建議修改</a>，
+                <a href={editUrl} class="text-link">建議修改</a>，
                 管理員看過後合併，隔天同步上線。
               </dd>
             </div>

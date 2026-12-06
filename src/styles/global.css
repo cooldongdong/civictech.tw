@@ -251,3 +251,20 @@ html[data-theme="dark"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 句子裡的連結。Tailwind 的 preflight 把所有 <a> 的底線拿掉，只剩顏色區分，
+   顏色一淡（分類色、或跟內文同色）就看不出能點（2026-12 專案頁側欄被回報）。
+   卡片、按鈕、帶箭頭的入口不用它；夾在文字裡的連結一律用。 */
+.text-link {
+  color: var(--accent);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s ease;
+}
+.text-link:hover,
+.text-link:focus-visible {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
