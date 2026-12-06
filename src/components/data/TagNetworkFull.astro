@@ -37,10 +37,6 @@ const data = {
 <div class="net-full" data-net-full role="dialog" aria-modal="true" aria-label="標籤網絡全螢幕" hidden>
   <canvas data-net-canvas></canvas>
   <div class="net-full-bar">
-    <p class="net-full-title">
-      {data.nodes.length} 種標籤、{data.edges.length} 組一起出現過
-    </p>
-    <p class="net-full-hint" data-net-hint>移動滑鼠看名字・拖曳把點拉開・點一下看那個標籤的專案・Esc 離開</p>
     <button type="button" class="net-full-close" data-net-full-close aria-label="離開全螢幕">✕</button>
   </div>
   <p class="net-full-spot" data-net-spot aria-live="polite"></p>
@@ -464,23 +460,10 @@ const data = {
     left: 0;
     right: 0;
     display: flex;
-    align-items: center;
-    gap: 1rem;
+    justify-content: flex-end;
     padding: 0.9rem 1.1rem;
     pointer-events: none;
     transition: opacity 0.8s ease;
-  }
-  .net-full-title {
-    margin: 0;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .net-full-hint {
-    margin: 0;
-    flex: 1;
-    font-size: 0.78rem;
-    color: var(--ink-muted);
   }
   .net-full-close {
     pointer-events: auto;
@@ -520,11 +503,6 @@ const data = {
   }
   .net-full[data-idle] .net-full-spot {
     opacity: 1;
-  }
-  @media (max-width: 640px) {
-    .net-full-hint {
-      display: none;
-    }
   }
   @media (prefers-reduced-motion: reduce) {
     .net-full-bar,
