@@ -20,6 +20,23 @@ export const ASK_PROMPT = `你是「黑客松鼠」，台灣公民科技資料�
 
 const SITE = "https://civictech.tw";
 
+// ── 追問時要不要帶前文 ──
+// AI Search 檢索用的是最後一句使用者的話。內建的「改寫問題」會在換主題時把新問題改成上一題的主題
+// （2026-12-06 實測：前面聊預算、再問「地震了怎麼辦？」，被改成「監督政府預算的工具和資源」；
+// 換成 70B 模型、自訂改寫指示都一樣），所以關掉它，改用這條看得懂的規則：
+// 最後一句明顯在指涉前文才把前一題接上去，其他一律原樣檢索。
+// 已知的漏網：「那颱風來的時候呢？」這種語氣像追問、其實換了主題的句子，會被當成追問。
+const REFERS =
+  /^(那(個|些|它|邊|裡)|這(個|些|邊|裡)|它|他們|第\s*[一二三四五六七八九十\d]+\s*(個|項|筆)?|還有|其他|另外(還有)?|哪(個|一個|些)|上面|剛剛|前面|怎麼用|要怎麼用)|呢[？?]?$/;
+
+/** 最後一句是追問就在前面補上前一個問題，回傳要拿去檢索（也給模型看）的那一句 */
+export function anchorQuestion(questions: string[]): string {
+  const last = (questions.at(-1) ?? "").trim();
+  const prev = questions.at(-2)?.trim();
+  if (!prev || !REFERS.test(last)) return last;
+  return `（接續前一題：${prev}）${last}`;
+}
+
 /**
  * 知識庫文件的 key 換成站內連結。key 的格式定在 src/pages/ask-docs.json.ts：
  * p--<slug>.md 是專案、g--<slug>.md 是行動指引。認不得的 key 不列成來源。

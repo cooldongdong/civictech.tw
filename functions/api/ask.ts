@@ -24,7 +24,7 @@
 //   AI_SEARCH_INSTANCE   選填，預設 civictech-tw
 //   ASK_MODEL            選填，生成用的模型；不設就用 AI Search 實例的預設
 
-import { ASK_PROMPT, MAX_QUESTION, MAX_TURNS, checkLinks, sourceOf } from "../../src/lib/ask.ts";
+import { ASK_PROMPT, MAX_QUESTION, MAX_TURNS, anchorQuestion, checkLinks, sourceOf } from "../../src/lib/ask.ts";
 
 interface Env {
   AI_SEARCH_TOKEN?: string;
@@ -77,13 +77,13 @@ export async function onRequestPost({ request, env, waitUntil }: Context): Promi
       method: "POST",
       headers: { Authorization: `Bearer ${env.AI_SEARCH_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: [{ role: "system", content: ASK_PROMPT }, ...turns],
+        messages: [{ role: "system", content: ASK_PROMPT }, ...withAnchor(turns)],
         ...(env.ASK_MODEL ? { model: env.ASK_MODEL } : {}),
         stream: true,
         ai_search_options: {
           retrieval: { retrieval_type: "hybrid", max_num_results: 8 },
-          // 追問（「那第二個呢？」）要靠改寫才搜得到東西
-          query_rewrite: { enabled: turns.length > 1 },
+          // 不用 AI Search 的改寫：它會把換了主題的新問題改回上一題（見 src/lib/ask.ts 的 anchorQuestion）
+          query_rewrite: { enabled: false },
         },
       }),
     },
@@ -179,6 +179,13 @@ async function* sse(body: ReadableStream<Uint8Array>): AsyncGenerator<{ event?: 
     }
   }
   if (buf.trim()) yield parse(buf);
+}
+
+/** 最後一句是追問的話，換成接上前一題的版本（只影響送給 AI Search 的那份，存在前端的對話不變） */
+function withAnchor(turns: Turn[]): Turn[] {
+  const asked = turns.filter((t) => t.role === "user").map((t) => t.content);
+  const anchored = anchorQuestion(asked);
+  return turns.map((t, i) => (i === turns.length - 1 ? { ...t, content: anchored } : t));
 }
 
 function cleanTurns(v: unknown): Turn[] | undefined {

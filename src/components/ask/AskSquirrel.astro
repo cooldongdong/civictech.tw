@@ -575,8 +575,9 @@ const examples = [
   // 回答下面的「相關資料」：預設收起來的一顆藥丸，點開是一排連結（學 ChatGPT 搜尋的「來源」）。
   // 叫「相關資料」不叫「參考資料」：這是這次檢索到的文件，不保證回答都用到了
   const KIND = { project: "專案", guide: "指引" } as const;
-  function sourcesHtml(list?: Source[]) {
-    if (!list?.length) return "";
+  function sourcesHtml(list: Source[] | undefined, answer: string) {
+    // 回答裡一個站內專案／指引連結都沒有，就是松鼠說「沒找到」：這時候列出檢索到的東西只會跟回答打架
+    if (!list?.length || !/civictech\.tw\/[pg]\//.test(answer)) return "";
     const items = list
       .map((x) => `<li><a class="ask-src-pill" href="${esc(x.url)}" title="${esc(x.title)}"><span class="ask-src-kind">${KIND[x.kind] ?? ""}</span><span class="ask-src-title">${esc(x.title)}</span></a></li>`)
       .join("");
@@ -588,7 +589,7 @@ const examples = [
     el.className = `ask-msg ${t.role === "user" ? "user" : "bot"}`;
     if (t.role === "user") el.textContent = t.content;
     else {
-      el.innerHTML = md(t.content) + sourcesHtml(t.sources);
+      el.innerHTML = md(t.content) + sourcesHtml(t.sources, t.content);
       fixLinks(el);
     }
     log.append(el);
