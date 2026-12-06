@@ -52,20 +52,102 @@ export function sourceOf(key: string, title?: string): { title: string; url: str
   };
 }
 
+/** 知識庫文件的索引：檢查回答裡的連結用。由 buildLinkIndex 從 ask-docs.json 建 */
+export interface LinkIndex {
+  /** 文件 key → 標題（key 格式見 sourceOf） */
+  titles: Map<string, string>;
+  /** 正規化後的專案名稱 → 專案 key */
+  byTitle: Map<string, string>;
+  /** 正規化後的專案官網、原始碼等網址 → 專案 key */
+  byUrl: Map<string, string>;
+}
+
+const normTitle = (t: string) => t.toLowerCase().replace(/[\s「」『』"'“”‘’（）()【】\[\]／/・\-_.,，:：]/g, "");
+function normUrl(u: string): string | undefined {
+  try {
+    const x = new URL(u);
+    return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildLinkIndex(docs: { key: string; title: string; text?: string }[]): LinkIndex {
+  const titles = new Map(docs.map((d) => [d.key, d.title]));
+  const byTitle = new Map<string, string>();
+  const byUrl = new Map<string, string>();
+  const clash = new Set<string>();
+  const put = (m: Map<string, string>, k: string | undefined, key: string) => {
+    if (!k) return;
+    if (m.has(k) && m.get(k) !== key) clash.add(k);
+    else m.set(k, key);
+  };
+  for (const d of docs) {
+    if (!d.key.startsWith("p--")) continue;
+    put(byTitle, normTitle(d.title), d.key);
+    // 專案文件裡「官方網站：https://…」這類行（ask-docs.json.ts 產的），專案頁那行是站內網址，跳過
+    for (const m of (d.text ?? "").matchAll(/^[^：\n]{1,12}：(https?:\/\/\S+)$/gm)) {
+      if (!/civictech\.tw/.test(m[1])) put(byUrl, normUrl(m[1]), d.key);
+    }
+  }
+  // 兩個專案共用同一個名稱或網址（例如同一個 GitHub 組織頁）就不知道該連哪個，乾脆不連
+  for (const k of clash) {
+    byTitle.delete(k);
+    byUrl.delete(k);
+  }
+  return { titles, byTitle, byUrl };
+}
+
 /**
- * 檢查回答裡的 civictech.tw 專案／文章連結。knownKeys 裡沒有的（模型自己湊出來的網址）拆掉連結、保留文字。
- * 只管 /p/ 與 /g/：其他站內頁（例如 /w/new）跟站外網址照原樣留著。
+ * 回答裡的連結一律只能連到站內。模型不一定守提示詞的規則（知識庫的行動指引內文本來就有一百多個站外連結，
+ * 它會照抄），所以在這裡強制：
+ * - civictech.tw 的 /p/、/g/：知識庫裡沒有那一頁的（模型湊出來的網址）拆掉連結、保留文字
+ * - 其他站內頁（例如 /w/new）照留
+ * - 站外連結：連結文字剛好是某個專案名稱、或網址剛好是某個專案登記的網址，就改連到那個專案頁；
+ *   都對不上就拆掉連結、保留文字。只做完全對得上的比對：寧可少一個連結，也不要連錯頁
  */
-export function checkLinks(text: string, knownKeys: Map<string, unknown>): { text: string; dropped: number } {
+export function checkLinks(text: string, index: LinkIndex): { text: string; dropped: number; mapped: number } {
   let dropped = 0;
-  const out = text.replace(/\[([^\]]+)\]\((https?:\/\/(?:www\.)?civictech\.tw\/([pg])\/([^)\s#?]+)[^)\s]*)\)/g, (all, label, _url, kind, slug) => {
-    let s = slug;
-    try {
-      s = decodeURIComponent(slug);
-    } catch {}
-    if (knownKeys.has(`${kind}--${s.replace(/\.html$/, "")}.md`)) return all;
+  let mapped = 0;
+  const projectUrl = (key: string) => sourceOf(key)!.url;
+  const lookup = (label: string | undefined, url: string) => {
+    const k = (label && index.byTitle.get(normTitle(label))) || index.byUrl.get(normUrl(url) ?? "");
+    return k && index.titles.has(k) ? k : undefined;
+  };
+  const isSite = (u: string) => /^https?:\/\/(?:www\.)?civictech\.tw(?:\/|$)/.test(u);
+
+  // Markdown 連結 [文字](網址)
+  let out = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (all, label: string, url: string) => {
+    if (isSite(url)) {
+      const m = url.match(/^https?:\/\/(?:www\.)?civictech\.tw\/([pg])\/([^)\s#?]+)/);
+      if (!m) return all;
+      let s = m[2];
+      try {
+        s = decodeURIComponent(s);
+      } catch {}
+      if (index.titles.has(`${m[1]}--${s.replace(/\.html$/, "")}.md`)) return all;
+      dropped++;
+      return label;
+    }
+    const k = lookup(label, url);
+    if (k) {
+      mapped++;
+      return `[${label}](${projectUrl(k)})`;
+    }
     dropped++;
     return label;
   });
-  return { text: out, dropped };
+
+  // 沒包在 Markdown 裡的裸網址（前端會自動變連結）：站外的換成專案頁，對不上就只留網域文字、不給連結
+  out = out.replace(/(^|[\s（(])(https?:\/\/[^\s<)）\]]+)/g, (all, pre: string, url: string) => {
+    if (isSite(url)) return all;
+    const k = lookup(undefined, url);
+    if (k) {
+      mapped++;
+      return pre + projectUrl(k);
+    }
+    dropped++;
+    return pre + url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "");
+  });
+  return { text: out, dropped, mapped };
 }

@@ -24,7 +24,7 @@
 //   AI_SEARCH_INSTANCE   選填，預設 civictech-tw
 //   ASK_MODEL            選填，生成用的模型；不設就用 AI Search 實例的預設
 
-import { ASK_PROMPT, MAX_QUESTION, MAX_TURNS, anchorQuestion, checkLinks, sourceOf } from "../../src/lib/ask.ts";
+import { ASK_PROMPT, MAX_QUESTION, MAX_TURNS, anchorQuestion, buildLinkIndex, checkLinks, sourceOf, type LinkIndex } from "../../src/lib/ask.ts";
 
 interface Env {
   AI_SEARCH_TOKEN?: string;
@@ -124,9 +124,10 @@ export async function onRequestPost({ request, env, waitUntil }: Context): Promi
           }
         }
 
-        const titles = await docTitles(env, request.url);
+        const index = await linkIndex(env, request.url);
+        const titles = index.titles;
         // 模型寫出來的站內連結，知識庫裡沒有那一頁的就拆掉連結、只留文字。不靠模型自律，連結一定點得到東西
-        const { text: answer, dropped } = checkLinks(full.trim(), titles);
+        const { text: answer, dropped, mapped } = checkLinks(full.trim(), index);
 
         // 檢索命中的文件（除錯與記錄用，前端不顯示：命中不等於回答有用到）。同一份文件可能好幾塊都命中，只列一次
         const seen = new Set<string>();
@@ -138,7 +139,7 @@ export async function onRequestPost({ request, env, waitUntil }: Context): Promi
           .slice(0, 5);
 
         // 量速度與額度用：first 是第一個字出現的時間，ms 是寫完的時間
-        console.log(JSON.stringify({ ask: true, first: firstMs, ms: Date.now() - started, turns: turns.length, chunks: chunks.length, dropped }));
+        console.log(JSON.stringify({ ask: true, first: firstMs, ms: Date.now() - started, turns: turns.length, chunks: chunks.length, dropped, mapped }));
 
         if (!answer) await send({ type: "error", message: "松鼠一時想不起來，請再問一次。" });
         else await send({ type: "done", answer, sources });
@@ -208,20 +209,20 @@ function textOf(c: unknown): string {
   return "";
 }
 
-// 文件標題從同一次部署的 ask-docs.json 拿，跟知識庫是同一份來源
-let titleCache: Map<string, string> | undefined;
-async function docTitles(env: Env, url: string): Promise<Map<string, string>> {
-  if (titleCache) return titleCache;
+// 連結索引從同一次部署的 ask-docs.json 建，跟知識庫是同一份來源
+let indexCache: LinkIndex | undefined;
+async function linkIndex(env: Env, url: string): Promise<LinkIndex> {
+  if (indexCache) return indexCache;
   try {
     const res = await env.ASSETS.fetch(new URL("/ask-docs.json", url).toString());
-    const docs = (await res.json()) as { key: string; title: string }[];
-    titleCache = new Map(docs.map((d) => [d.key, d.title]));
+    const docs = (await res.json()) as { key: string; title: string; text: string }[];
+    indexCache = buildLinkIndex(docs);
   } catch (e) {
-    // 讀不到就沒辦法檢查連結，checkLinks 會把站內連結全部拆掉——寧可少連結，不要壞連結
+    // 讀不到就沒辦法檢查連結，checkLinks 會把連結全部拆掉——寧可少連結，不要壞連結
     console.error("ask: 讀不到 ask-docs.json", e);
-    return new Map();
+    return buildLinkIndex([]);
   }
-  return titleCache;
+  return indexCache;
 }
 
 function reply(status: number, message: string): Response {

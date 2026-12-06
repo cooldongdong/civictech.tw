@@ -707,6 +707,10 @@ const examples = [
           log.append(draft);
         }
         draft.innerHTML = md(text);
+        // 逐字版還沒經過後端的連結檢查：站外連結先顯示成純文字，等定稿再決定（改連專案頁或拆掉）
+        for (const link of draft.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+          if (link.hostname !== "civictech.tw" && link.hostname !== location.hostname) link.replaceWith(link.textContent ?? "");
+        }
         fixLinks(draft);
         follow(draft);
       };
