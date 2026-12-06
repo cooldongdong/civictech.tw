@@ -1,0 +1,513 @@
+---
+// 標籤網絡的全螢幕版：畫全部的組合（頁面上那張只畫一起出現兩次以上的），在瀏覽器裡即時跑力導向，點會慢慢漂。
+//
+// 兩種狀態：
+//   醒著   滑鼠或手指在動。游標附近的標籤浮出名字，可以拖點，點一下進到那個標籤的專案
+//   巡覽   幾秒沒動就進入：名字全部收起來，只剩點和線緩緩漂，每隔幾秒亮起一個標籤和它的鄰居
+// 頁面上那張是「讀得懂、查得到」，這一版是「看全貌、好看」，數字與清單一律在頁面上那張與表格裡。
+//
+// 系統設定「減少動態效果」的人：版面算完就停，不漂、不巡覽，只剩游標附近浮出名字。
+import { tagNetwork } from "../../lib/dataviz";
+import { allTags, tagGraphLabel, tagGroup, tagPath } from "../../lib/tags";
+import { TAG_NET_H, TAG_NET_W } from "./tagNetSize";
+
+const { allPairs } = tagNetwork(TAG_NET_W, TAG_NET_H);
+const countOf = new Map(allTags.map((t) => [t.name, t.projects.length]));
+const names = [...new Set(allPairs.flatMap((p) => [p.a, p.b]))].sort(
+  (a, b) => (countOf.get(b) ?? 0) - (countOf.get(a) ?? 0) || a.localeCompare(b),
+);
+const index = new Map(names.map((n, i) => [n, i]));
+const data = {
+  nodes: names.map((n) => ({
+    name: n,
+    label: tagGraphLabel(n),
+    count: countOf.get(n) ?? 1,
+    strategy: tagGroup(n) === "對策",
+    href: tagPath(n),
+  })),
+  edges: allPairs.map((p) => [index.get(p.a)!, index.get(p.b)!, p.weight]),
+};
+---
+
+<button type="button" class="net-full-open" data-net-full-open aria-haspopup="dialog">
+  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  全螢幕看全部關聯
+</button>
+
+<div class="net-full" data-net-full role="dialog" aria-modal="true" aria-label="標籤網絡全螢幕" hidden>
+  <canvas data-net-canvas></canvas>
+  <div class="net-full-bar">
+    <button type="button" class="net-full-close" data-net-full-close aria-label="離開全螢幕">✕</button>
+  </div>
+  <p class="net-full-spot" data-net-spot aria-live="polite"></p>
+</div>
+
+<script type="application/json" data-net-data set:html={JSON.stringify(data)} />
+
+<script>
+  type N = { name: string; label: string; count: number; strategy: boolean; href: string };
+  type Data = { nodes: N[]; edges: [number, number, number][] };
+  type P = N & { x: number; y: number; vx: number; vy: number; r: number; deg: number; nb: number[]; phase: number; fixed: boolean; glow: number };
+
+  const IDLE_MS = 5000;
+  const SPOT_MS = 4200;
+
+  function setup() {
+    const root = document.querySelector<HTMLElement>("[data-net-full]");
+    const openBtn = document.querySelector<HTMLButtonElement>("[data-net-full-open]");
+    const raw = document.querySelector("[data-net-data]")?.textContent;
+    if (!root || !openBtn || !raw) return;
+    const canvas = root.querySelector<HTMLCanvasElement>("[data-net-canvas]")!;
+    const closeBtn = root.querySelector<HTMLButtonElement>("[data-net-full-close]")!;
+    const spotEl = root.querySelector<HTMLElement>("[data-net-spot]")!;
+    const ctx = canvas.getContext("2d")!;
+    const data = JSON.parse(raw) as Data;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const ps: P[] = data.nodes.map((n, i) => ({
+      ...n,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: 0,
+      deg: 0,
+      nb: [],
+      phase: (i * 2.399) % (Math.PI * 2), // 黃金角：每個點漂的節奏錯開，不會整片一起晃
+      fixed: false,
+      glow: 0,
+    }));
+    for (const [a, b] of data.edges) {
+      ps[a].nb.push(b);
+      ps[b].nb.push(a);
+    }
+    for (const p of ps) p.deg = p.nb.length;
+    const maxW = Math.max(...data.edges.map((e) => e[2]));
+
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    let colors = { bg: "", edge: "", node: "", strategy: "", text: "", halo: "" };
+    let raf = 0;
+    let running = false;
+    let lastMove = 0;
+    let mouse: { x: number; y: number } | null = null;
+    let drag: P | null = null;
+    let dragMoved = false;
+    let hover: P | null = null;
+    let spot: P | null = null;
+    let spotAt = 0;
+    let alpha = 1;
+    let t0 = 0;
+
+    const css = (v: string) => getComputedStyle(root).getPropertyValue(v).trim();
+    function readColors() {
+      colors = {
+        bg: css("--paper"),
+        edge: css("--ink-muted"),
+        node: css("--net-topic") || css("--ink-muted"),
+        strategy: css("--accent"),
+        text: css("--ink"),
+        halo: css("--paper"),
+      };
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const oldW = W;
+      const oldH = H;
+      W = root!.clientWidth;
+      H = root!.clientHeight;
+      // 進全螢幕、轉手機、拉視窗都會改尺寸：點照比例搬過去，不然整群會卡在舊畫面的範圍裡
+      if (oldW > 0 && oldH > 0 && (oldW !== W || oldH !== H)) {
+        for (const p of ps) {
+          p.x = (p.x / oldW) * W;
+          p.y = (p.y / oldH) * H;
+        }
+      }
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${W}px`;
+      canvas.style.height = `${H}px`;
+      const s = Math.min(W, H) / 760;
+      for (const p of ps) p.r = (2.5 + Math.sqrt(p.count) * 1.6) * Math.max(0.7, s);
+    }
+
+    function place() {
+      // 起點用固定的螺旋，不用亂數：每次打開長得一樣
+      ps.forEach((p, i) => {
+        const a = i * 2.399;
+        const d = Math.sqrt(i / ps.length) * Math.min(W, H) * 0.42;
+        p.x = W / 2 + Math.cos(a) * d;
+        p.y = H / 2 + Math.sin(a) * d;
+        p.vx = p.vy = 0;
+      });
+      alpha = 1;
+    }
+
+    function step(now: number) {
+      const k = Math.sqrt((W * H) / ps.length) * 0.95;
+      const t = (now - t0) / 1000;
+      // 斥力
+      for (let i = 0; i < ps.length; i++) {
+        const a = ps[i];
+        for (let j = i + 1; j < ps.length; j++) {
+          const b = ps[j];
+          let dx = a.x - b.x;
+          let dy = a.y - b.y;
+          let d2 = dx * dx + dy * dy;
+          if (d2 < 0.01) {
+            dx = 0.1;
+            dy = 0;
+            d2 = 0.01;
+          }
+          const d = Math.sqrt(d2);
+          const f = Math.min((k * k) / d2, 4) * alpha;
+          a.vx += (dx / d) * f;
+          a.vy += (dy / d) * f;
+          b.vx -= (dx / d) * f;
+          b.vy -= (dy / d) * f;
+        }
+      }
+      // 彈簧：一起出現越多次拉得越緊；連很多條線的點，每條拉力打折，不然會把鄰居全吸成一坨
+      for (const [ia, ib, w] of data.edges) {
+        const a = ps[ia];
+        const b = ps[ib];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.max(1, Math.hypot(dx, dy));
+        const rest = k * 0.9;
+        const s = ((d - rest) / d) * 0.012 * (0.6 + (0.4 * w) / maxW) / Math.sqrt(Math.max(a.deg, b.deg)) * alpha * 6;
+        a.vx += dx * s;
+        a.vy += dy * s;
+        b.vx -= dx * s;
+        b.vy -= dy * s;
+      }
+      for (const p of ps) {
+        // 往中心拉；沒有線的小群才不會飄出畫面
+        // 橫向拉得比縱向鬆，圖才會順著寬螢幕攤開
+        p.vx += (W / 2 - p.x) * 0.0006;
+        p.vy += (H / 2 - p.y) * 0.0013;
+        // 呼吸：每個點繞著自己的節奏輕輕漂
+        if (!reduce) {
+          p.vx += Math.cos(t * 0.35 + p.phase) * 0.035;
+          p.vy += Math.sin(t * 0.29 + p.phase * 1.3) * 0.035;
+        }
+        if (p.fixed) {
+          p.vx = p.vy = 0;
+          continue;
+        }
+        p.vx *= 0.86;
+        p.vy *= 0.86;
+        const v = Math.hypot(p.vx, p.vy);
+        const max = 6;
+        if (v > max) {
+          p.vx = (p.vx / v) * max;
+          p.vy = (p.vy / v) * max;
+        }
+        p.x = Math.min(W - 20, Math.max(20, p.x + p.vx));
+        p.y = Math.min(H - 20, Math.max(70, p.y + p.vy));
+      }
+      // 冷卻到一個底，不歸零：巡覽時還要繼續漂
+      alpha = Math.max(reduce ? 0 : 0.08, alpha * 0.985);
+    }
+
+    function draw(now: number) {
+      const idle = now - lastMove > IDLE_MS && !drag;
+      root!.toggleAttribute("data-idle", idle);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 巡覽：每隔一段時間換一個標籤亮起來，優先挑有鄰居的
+      if (idle && !reduce) {
+        if (!spot || now - spotAt > SPOT_MS) {
+          const pool = ps.filter((p) => p.deg >= 2 && p !== spot);
+          spot = pool[Math.floor(Math.random() * pool.length)];
+          spotAt = now;
+          spotEl.textContent = spot.name;
+        }
+      } else if (spot && !idle) {
+        spot = null;
+        spotEl.textContent = "";
+      }
+      const focus = hover ?? spot;
+      const lit = new Set<number>();
+      if (focus) {
+        const fi = ps.indexOf(focus);
+        lit.add(fi);
+        for (const n of focus.nb) lit.add(n);
+      }
+      // 亮起來的那一組慢慢淡入，換人時慢慢淡出
+      for (let i = 0; i < ps.length; i++) {
+        const target = lit.has(i) ? 1 : 0;
+        ps[i].glow += (target - ps[i].glow) * 0.08;
+      }
+      const dim = focus ? 0.35 : 1;
+
+      // 線
+      ctx.lineCap = "round";
+      for (const [ia, ib, w] of data.edges) {
+        const a = ps[ia];
+        const b = ps[ib];
+        const g = Math.min(a.glow, b.glow);
+        ctx.strokeStyle = g > 0.05 ? colors.strategy : colors.edge;
+        ctx.globalAlpha = g > 0.05 ? 0.25 + g * 0.6 : (0.22 + (0.3 * w) / maxW) * dim;
+        ctx.lineWidth = 0.6 + (w / maxW) * 3;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      // 點
+      for (const p of ps) {
+        ctx.globalAlpha = Math.max(dim, p.glow) * 0.95;
+        ctx.fillStyle = p.strategy ? colors.strategy : colors.node;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (1 + p.glow * 0.35), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 字：醒著時只標游標附近的；巡覽時只標亮起來的那一組
+      ctx.globalAlpha = 1;
+      ctx.font = `13px ${getComputedStyle(document.body).fontFamily}`;
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      for (const p of ps) {
+        let a = 0;
+        if (!idle && mouse) {
+          const d = Math.hypot(p.x - mouse.x, p.y - mouse.y);
+          a = Math.max(0, 1 - d / 170);
+        }
+        a = Math.max(a, p.glow);
+        if (a < 0.05) continue;
+        ctx.globalAlpha = a;
+        const big = p === focus;
+        ctx.font = `${big ? 600 : 400} ${big ? 15 : 12.5}px ${getComputedStyle(document.body).fontFamily}`;
+        const text = big ? p.name.replace(/^(對策|生物|環境|社會文化|防災|氣象)[-_]/, "") : p.label;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = colors.halo;
+        ctx.strokeText(text, p.x + p.r + 5, p.y);
+        ctx.fillStyle = colors.text;
+        ctx.fillText(text, p.x + p.r + 5, p.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function frame(now: number) {
+      if (!running) return;
+      if (alpha > 0) step(now);
+      draw(now);
+      raf = requestAnimationFrame(frame);
+    }
+
+    function at(x: number, y: number) {
+      let best: P | null = null;
+      let bd = Infinity;
+      for (const p of ps) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < p.r + 8 && d < bd) {
+          best = p;
+          bd = d;
+        }
+      }
+      return best;
+    }
+    const pos = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    function wake() {
+      lastMove = performance.now();
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      wake();
+      mouse = pos(e);
+      if (drag) {
+        dragMoved = true;
+        drag.x = mouse.x;
+        drag.y = mouse.y;
+        alpha = Math.max(alpha, 0.3);
+      } else {
+        hover = at(mouse.x, mouse.y);
+        canvas.style.cursor = hover ? "pointer" : "default";
+      }
+    });
+    canvas.addEventListener("pointerleave", () => {
+      mouse = null;
+      hover = null;
+    });
+    canvas.addEventListener("pointerdown", (e) => {
+      wake();
+      const m = pos(e);
+      const p = at(m.x, m.y);
+      if (!p) return;
+      drag = p;
+      dragMoved = false;
+      p.fixed = true;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointerup", () => {
+      if (!drag) return;
+      const p = drag;
+      p.fixed = false;
+      drag = null;
+      if (!dragMoved) location.href = p.href;
+    });
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+      else wake();
+    }
+    function onResize() {
+      resize();
+      if (!reduce) alpha = Math.max(alpha, 0.4);
+    }
+    // requestFullscreen 是非同步的，尺寸在開啟之後才變；用 ResizeObserver 接住每一次變動
+    const ro = new ResizeObserver(() => {
+      if (!root.hidden) onResize();
+    });
+    ro.observe(root);
+
+    async function open() {
+      root!.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      readColors();
+      W = H = 0;
+      resize();
+      place();
+      // 先在背景把版面算到大致定型，打開時不會看到一團點炸開
+      t0 = performance.now();
+      for (let i = 0; i < 260; i++) step(t0);
+      if (reduce) alpha = 0;
+      wake();
+      running = true;
+      raf = requestAnimationFrame(frame);
+      closeBtn.focus();
+      document.addEventListener("keydown", onKey);
+      try {
+        // 支援的瀏覽器真的進全螢幕；iPhone Safari 不支援，就停在鋪滿視窗的這一層
+        if (root!.requestFullscreen && !document.fullscreenElement) await root!.requestFullscreen();
+      } catch {
+        /* 被拒絕也沒關係，鋪滿視窗一樣能看 */
+      }
+    }
+
+    function close() {
+      if (root!.hidden) return;
+      running = false;
+      cancelAnimationFrame(raf);
+      root!.hidden = true;
+      document.documentElement.style.overflow = "";
+      document.removeEventListener("keydown", onKey);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      openBtn!.focus();
+    }
+
+    openBtn.addEventListener("click", open);
+    closeBtn.addEventListener("click", close);
+    // 使用者用瀏覽器自己的方式（Esc、手勢）退出全螢幕時，這一層也跟著收
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && !root.hidden) close();
+    });
+    document.addEventListener("themechange", () => {
+      if (!root.hidden) readColors();
+    });
+  }
+
+  setup();
+</script>
+
+<style>
+  .net-full-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0 0 0.75rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .net-full-open:hover,
+  .net-full-open:focus-visible {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .net-full {
+    --net-topic: #7d898e;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--paper);
+  }
+  :global(html[data-theme="dark"]) .net-full {
+    --net-topic: #5c6870;
+  }
+  .net-full[hidden] {
+    display: none;
+  }
+  .net-full canvas {
+    display: block;
+    touch-action: none;
+  }
+  .net-full-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.9rem 1.1rem;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+  }
+  .net-full-close {
+    pointer-events: auto;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .net-full-close:hover,
+  .net-full-close:focus-visible {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  /* 巡覽時把上方說明淡掉、游標藏起來，只剩圖 */
+  .net-full[data-idle] .net-full-bar {
+    opacity: 0;
+  }
+  .net-full[data-idle] canvas {
+    cursor: none;
+  }
+  .net-full-spot {
+    position: absolute;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%);
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ink-muted);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .net-full[data-idle] .net-full-spot {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .net-full-bar,
+    .net-full-spot {
+      transition: none;
+    }
+  }
+</style>

@@ -5,6 +5,7 @@
 import DataPage from "../../components/data/DataPage.astro";
 import ChartSection from "../../components/data/ChartSection.astro";
 import TagNetwork from "../../components/data/TagNetwork.astro";
+import TagNetworkFull from "../../components/data/TagNetworkFull.astro";
 import { tagNetwork } from "../../lib/dataviz";
 import { TAG_NET_H, TAG_NET_W } from "../../components/data/tagNetSize";
 import { allTags, tagPath, tagShortName, tagsByGroup } from "../../lib/tags";
@@ -35,6 +36,7 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
         兩個標籤貼在同一個專案上，就連一條線——它看得出議題之間的交界。
         連得最廣的是「{tagShortName(net.hub.tag)}」，跟 {net.hub.degree} 個標籤一起出現過。
       </p>
+      <TagNetworkFull />
       <TagNetwork />
       <p slot="foot">
         {net.tagged} 個專案有標籤，其中 {net.multiTagged} 個貼了兩個以上。
