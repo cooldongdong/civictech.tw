@@ -2,21 +2,34 @@
 // 把黑客松鼠的知識庫（dist/ask-docs.json）上傳到 Cloudflare AI Search 的內建儲存。
 //
 // 用法（先 npm run build，產出 dist/ask-docs.json）：
-//   CF_ACCOUNT_ID=... AI_SEARCH_ADMIN_TOKEN=... node scripts/upload-ask-docs.mjs [--dry-run]
+//   CF_ACCOUNT_ID=... AI_SEARCH_ADMIN_TOKEN=... node scripts/upload-ask-docs.mjs [--dry-run] [--full]
 //
 // token 要有 Account › AI Search:Edit。這把是管理用的，只放本機與 GitHub Actions 的 secret，不要放進 Pages。
 // Pages 上的 AI_SEARCH_TOKEN 只給 Run 權限。
 //
-// 做三件事：實例不存在就建一個 → 全部文件重新上傳 → 知識庫裡已經沒有的文件刪掉。
+// 做三件事：實例不存在就建一個 → 上傳有變的文件 → 知識庫裡已經沒有的文件刪掉。
+//
+// 為什麼只傳有變的：AI Search 對每一份上傳的文件都重新排隊建索引，內容一樣也照排（2026-12-07 實測）。
+// 全部重傳 660 份要排 70～90 分鐘，這段時間新內容都還查不到；平常一次同步只動幾份。
+// 怎麼知道有沒有變：AI Search 回傳的 checksum 我們算不出來（不是 md5／sha 系列），上傳時附的自訂 metadata 也會被丟掉，
+// 所以自己記一份清單（manifest）：每份文件「我們的內容雜湊」與「上傳後 AI Search 給的 checksum」。
+// 一份文件要同時符合兩件事才跳過：① 內容雜湊跟清單一樣 ② AI Search 上那份的 checksum 還是清單記的那個
+// （有人手動傳過、或在別台機器跑過，②就會對不上，照樣重傳）。
+// 清單在 ASK_MANIFEST 指的路徑（預設 node_modules/.cache/ask-docs-manifest.json）；GitHub Actions 用 cache 保存。
+// 沒有清單（第一次跑、cache 被清掉）或帶 --full，就全部重傳：最壞情況跟以前一樣慢，不會漏傳。
 // 平常不用手動跑：資料合併進 master 後，.github/workflows/upload-ask-docs.yml 會自動跑。
 // 要手動跑時，用 master 的資料跑。preview 和正式站共用同一個實例，以 master 為準。
 
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { dirname, resolve } from "node:path";
 
 const ACCOUNT = process.env.CF_ACCOUNT_ID;
 const TOKEN = process.env.AI_SEARCH_ADMIN_TOKEN;
 const INSTANCE = process.env.AI_SEARCH_INSTANCE || "civictech-tw";
 const DRY = process.argv.includes("--dry-run");
+const FULL = process.argv.includes("--full");
+const MANIFEST = resolve(process.env.ASK_MANIFEST || new URL("../node_modules/.cache/ask-docs-manifest.json", import.meta.url).pathname);
 
 if (!ACCOUNT || !TOKEN) {
   console.error("需要 CF_ACCOUNT_ID 與 AI_SEARCH_ADMIN_TOKEN");
@@ -74,18 +87,49 @@ for (let page = 1; ; page++) {
 }
 console.log(`AI Search 上現有 ${existing.size} 份`);
 
-// 3. 全部重傳。同一個 key 再傳一次會直接覆蓋（2026-11-16 實測，id 不變）。
-// 不做「只傳有變的」：AI Search 回傳的 checksum 不是內容的 md5，比對不出來。
-// 231 份大約 10 萬 token，每月免費的 ingestion 額度是 500 萬，全部重傳不心疼。
+// 3. 上傳有變的。同一個 key 再傳一次會直接覆蓋（2026-11-16 實測，id 不變）
+const hash = (text) => createHash("md5").update(text).digest("hex");
+let manifest = null;
+if (!FULL) {
+  try {
+    const m = JSON.parse(await readFile(MANIFEST, "utf8"));
+    if (m.instance === INSTANCE && m.items) manifest = m;
+  } catch {}
+}
+console.log(manifest ? `清單：${Object.keys(manifest.items).length} 份（${MANIFEST}）` : `沒有清單${FULL ? "（--full）" : ""}，全部重傳`);
+
+// 新清單從「這次確定在 AI Search 上的狀態」長出來；中途失敗的那份不記，下次會重傳
+const next = { instance: INSTANCE, items: {} };
 let uploaded = 0;
-for (const d of docs) {
-  uploaded++;
-  if (DRY) continue;
-  const form = new FormData();
-  form.append("file", new Blob([d.text], { type: "text/markdown" }), d.key);
-  const up = await api(`/${INSTANCE}/items`, { method: "POST", body: form });
-  if (!up.ok) throw new Error(`上傳 ${d.key} 失敗 ${up.status}: ${JSON.stringify(up.body)}`);
-  if (uploaded % 50 === 0) console.log(`  已上傳 ${uploaded}`);
+let skipped = 0;
+try {
+  for (const d of docs) {
+    const h = hash(d.text);
+    const known = manifest?.items[d.key];
+    const live = existing.get(d.key);
+    if (known && known.hash === h && live && live.checksum === known.checksum && live.status !== "error") {
+      next.items[d.key] = known;
+      skipped++;
+      continue;
+    }
+    uploaded++;
+    if (manifest) {
+      const why = !live ? "AI Search 上沒有" : !known ? "清單沒有" : known.hash !== h ? "內容變了" : live.status === "error" ? "上次索引失敗" : `AI Search 上的不是上次傳的（${live.checksum} ≠ ${known.checksum}）`;
+      if (DRY || process.env.ASK_VERBOSE) console.log(`  ${DRY ? "會上傳" : "上傳"} ${d.key}：${why}`);
+    }
+    if (DRY) continue;
+    const form = new FormData();
+    form.append("file", new Blob([d.text], { type: "text/markdown" }), d.key);
+    const up = await api(`/${INSTANCE}/items`, { method: "POST", body: form });
+    if (!up.ok) throw new Error(`上傳 ${d.key} 失敗 ${up.status}: ${JSON.stringify(up.body)}`);
+    next.items[d.key] = { hash: h, checksum: up.body.result?.checksum ?? null };
+    if (uploaded % 50 === 0) console.log(`  已上傳 ${uploaded}`);
+  }
+} finally {
+  if (!DRY) {
+    await mkdir(dirname(MANIFEST), { recursive: true });
+    await writeFile(MANIFEST, JSON.stringify(next));
+  }
 }
 
 // 4. 刪掉已經不在知識庫裡的（例如專案在 Airtable 被下架、改了 slug）
@@ -102,4 +146,4 @@ for (const [key, it] of existing) {
   if (!del.ok) throw new Error(`刪除 ${key} 失敗 ${del.status}: ${JSON.stringify(del.body)}`);
 }
 
-console.log(`${DRY ? "（試跑）" : ""}上傳 ${uploaded} 份、刪除 ${removed} 份。索引在背景跑，通常一兩分鐘內完成`);
+console.log(`${DRY ? "（試跑）" : ""}上傳 ${uploaded} 份、沒變跳過 ${skipped} 份、刪除 ${removed} 份。索引在背景跑，每分鐘約 9 份`);
