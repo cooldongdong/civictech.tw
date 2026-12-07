@@ -215,7 +215,7 @@ async function linkIndex(env: Env, url: string): Promise<LinkIndex> {
   if (indexCache) return indexCache;
   try {
     const res = await env.ASSETS.fetch(new URL("/ask-docs.json", url).toString());
-    const docs = (await res.json()) as { key: string; title: string; text: string }[];
+    const docs = (await res.json()) as { key: string; title: string; text: string; outLinks?: Record<string, string> }[];
     indexCache = buildLinkIndex(docs);
   } catch (e) {
     // 讀不到就沒辦法檢查連結，checkLinks 會把連結全部拆掉——寧可少連結，不要壞連結
