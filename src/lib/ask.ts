@@ -60,19 +60,22 @@ export interface LinkIndex {
   byTitle: Map<string, string>;
   /** 正規化後的專案官網、原始碼等網址 → 專案 key */
   byUrl: Map<string, string>;
+  /** 正規化後的指引內文站外網址 → 那篇指引的站內網址（含段落錨點） */
+  byGuideUrl: Map<string, string>;
 }
 
 const normTitle = (t: string) => t.toLowerCase().replace(/[\s「」『』"'“”‘’（）()【】\[\]／/・\-_.,，:：]/g, "");
 function normUrl(u: string): string | undefined {
   try {
     const x = new URL(u);
-    return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/+$/, "")).toLowerCase();
+    // 「/index.html」跟「/」是同一頁：模型常把 rep0rter.observe.tw/index.html 寫成根目錄
+    return (x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/index\.html?$/, "").replace(/\/+$/, "")).toLowerCase();
   } catch {
     return undefined;
   }
 }
 
-export function buildLinkIndex(docs: { key: string; title: string; text?: string }[]): LinkIndex {
+export function buildLinkIndex(docs: { key: string; title: string; text?: string; outLinks?: Record<string, string> }[]): LinkIndex {
   const titles = new Map(docs.map((d) => [d.key, d.title]));
   const byTitle = new Map<string, string>();
   const byUrl = new Map<string, string>();
@@ -95,7 +98,24 @@ export function buildLinkIndex(docs: { key: string; title: string; text?: string
     byTitle.delete(k);
     byUrl.delete(k);
   }
-  return { titles, byTitle, byUrl };
+
+  // 指引內文的站外網址 → 指引的那一段。好幾篇指引都引用同一個網址（例如 g0v.tw）就不知道該連哪篇，不連
+  const byGuideUrl = new Map<string, string>();
+  const guideClash = new Set<string>();
+  for (const d of docs) {
+    if (!d.key.startsWith("g--") || !d.outLinks) continue;
+    const page = sourceOf(d.key)!.url;
+    for (const [url, anchor] of Object.entries(d.outLinks)) {
+      const k = normUrl(url);
+      if (!k) continue;
+      const target = anchor ? `${page}#${encodeURIComponent(anchor)}` : page;
+      const prev = byGuideUrl.get(k);
+      if (prev && prev.split("#")[0] !== page) guideClash.add(k);
+      else if (!prev) byGuideUrl.set(k, target);
+    }
+  }
+  for (const k of guideClash) byGuideUrl.delete(k);
+  return { titles, byTitle, byUrl, byGuideUrl };
 }
 
 /**
@@ -104,15 +124,17 @@ export function buildLinkIndex(docs: { key: string; title: string; text?: string
  * - civictech.tw 的 /p/、/g/：知識庫裡沒有那一頁的（模型湊出來的網址）拆掉連結、保留文字
  * - 其他站內頁（例如 /w/new）照留
  * - 站外連結：連結文字剛好是某個專案名稱、或網址剛好是某個專案登記的網址，就改連到那個專案頁；
+ *   不是專案、但網址出自某篇行動指引，就改連到那篇指引裡提到它的那一段（使用者在那裡看得到原始連結）；
  *   都對不上就拆掉連結、保留文字。只做完全對得上的比對：寧可少一個連結，也不要連錯頁
  */
 export function checkLinks(text: string, index: LinkIndex): { text: string; dropped: number; mapped: number } {
   let dropped = 0;
   let mapped = 0;
-  const projectUrl = (key: string) => sourceOf(key)!.url;
-  const lookup = (label: string | undefined, url: string) => {
+  /** 站外網址要改連到哪個站內網址：先找專案，再找引用它的指引段落 */
+  const lookup = (label: string | undefined, url: string): string | undefined => {
     const k = (label && index.byTitle.get(normTitle(label))) || index.byUrl.get(normUrl(url) ?? "");
-    return k && index.titles.has(k) ? k : undefined;
+    if (k && index.titles.has(k)) return sourceOf(k)!.url;
+    return index.byGuideUrl.get(normUrl(url) ?? "");
   };
   const isSite = (u: string) => /^https?:\/\/(?:www\.)?civictech\.tw(?:\/|$)/.test(u);
 
@@ -129,10 +151,10 @@ export function checkLinks(text: string, index: LinkIndex): { text: string; drop
       dropped++;
       return label;
     }
-    const k = lookup(label, url);
-    if (k) {
+    const to = lookup(label, url);
+    if (to) {
       mapped++;
-      return `[${label}](${projectUrl(k)})`;
+      return `[${label}](${to})`;
     }
     dropped++;
     return label;
@@ -141,10 +163,11 @@ export function checkLinks(text: string, index: LinkIndex): { text: string; drop
   // 沒包在 Markdown 裡的裸網址（前端會自動變連結）：站外的換成專案頁，對不上就只留網域文字、不給連結
   out = out.replace(/(^|[\s（(])(https?:\/\/[^\s<)）\]]+)/g, (all, pre: string, url: string) => {
     if (isSite(url)) return all;
-    const k = lookup(undefined, url);
-    if (k) {
+    const to = lookup(undefined, url);
+    if (to) {
       mapped++;
-      return pre + projectUrl(k);
+      // 顯示原本的網域（讀者認得的是 join.g0v.tw），點下去才到站內那一頁
+      return `${pre}[${url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "")}](${to})`;
     }
     dropped++;
     return pre + url.replace(/^https?:\/\/(?:www\.)?/, "").replace(/\/$/, "");
