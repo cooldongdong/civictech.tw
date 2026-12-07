@@ -73,18 +73,22 @@ if (got.status === 404) {
 }
 
 // 2. 現有文件
-const existing = new Map();
-for (let page = 1; ; page++) {
-  const list = await api(`/${INSTANCE}/items?page=${page}&per_page=50`);
-  if (!list.ok) {
-    if (got.status === 404) break; // 剛建好的實例，還沒有東西
-    throw new Error(`列出文件失敗 ${list.status}: ${JSON.stringify(list.body)}`);
+async function listItems() {
+  const items = new Map();
+  for (let page = 1; ; page++) {
+    const list = await api(`/${INSTANCE}/items?page=${page}&per_page=50`);
+    if (!list.ok) {
+      if (got.status === 404) break; // 剛建好的實例，還沒有東西
+      throw new Error(`列出文件失敗 ${list.status}: ${JSON.stringify(list.body)}`);
+    }
+    const batch = list.body.result ?? [];
+    for (const it of batch) items.set(it.key, it);
+    const info = list.body.result_info;
+    if (batch.length === 0 || !info || page * (info.per_page ?? 50) >= (info.total_count ?? 0)) break;
   }
-  const items = list.body.result ?? [];
-  for (const it of items) existing.set(it.key, it);
-  const info = list.body.result_info;
-  if (items.length === 0 || !info || page * (info.per_page ?? 50) >= (info.total_count ?? 0)) break;
+  return items;
 }
+const existing = await listItems();
 console.log(`AI Search 上現有 ${existing.size} 份`);
 
 // 3. 上傳有變的。同一個 key 再傳一次會直接覆蓋（2026-11-16 實測，id 不變）
@@ -147,3 +151,25 @@ for (const [key, it] of existing) {
 }
 
 console.log(`${DRY ? "（試跑）" : ""}上傳 ${uploaded} 份、沒變跳過 ${skipped} 份、刪除 ${removed} 份。索引在背景跑，每分鐘約 9 份`);
+
+// 5. 核對：AI Search 上的文件要剛好等於這次的知識庫。對不上就讓這次執行失敗（GitHub 會寄信），
+// 不要等到有人問松鼠才發現它不認得新專案（2026-12-07：知識庫 600 份、正式站 660 份，沒有任何地方叫）。
+// 剛上傳完清單會延遲（實測幾秒到十幾秒才看得到新文件），所以等一下、重試幾次才算數
+if (!DRY) {
+  let live;
+  let missing = [];
+  let extra = [];
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 10_000));
+    live = await listItems();
+    missing = docs.map((d) => d.key).filter((k) => !live.has(k));
+    extra = [...live.keys()].filter((k) => !keys.has(k));
+    if (!missing.length && !extra.length) break;
+  }
+  const failed = [...live.values()].filter((it) => it.status === "error");
+  if (missing.length || extra.length) {
+    console.error(`❌ AI Search 上有 ${live.size} 份，知識庫是 ${docs.length} 份：少了 ${missing.length} 份${missing.length ? `（${missing.slice(0, 5).join("、")}…）` : ""}、多了 ${extra.length} 份`);
+    process.exit(1);
+  }
+  console.log(`✓ AI Search 上 ${live.size} 份，跟知識庫一致${failed.length ? `；${failed.length} 份上次索引失敗，下次會重傳` : ""}`);
+}
