@@ -23,6 +23,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write # 觸發黑客松鼠的知識庫上傳，見「commit 到 master」
 
 concurrency:
   group: sync-data
@@ -91,6 +92,15 @@ jobs:
           git add src/data/
           git commit -m "data: sync the latest export ($n projects)"
           git push origin HEAD:master
+
+      # 用 github.token 推的 commit 不會觸發別的 workflow（GitHub 防止連鎖觸發），
+      # 所以 upload-ask-docs.yml 的 push 觸發收不到這次的資料變動，要明講叫它跑一次。
+      # workflow_dispatch 是這條規則的例外，github.token 叫得動。
+      - name: 更新黑客松鼠的知識庫
+        if: steps.sync.outcome == 'success' && steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run upload-ask-docs.yml --ref master
 
       - name: 沒過：推分支、開 issue
         if: steps.diff.outputs.changed == 'yes' && (steps.sync.outcome != 'success' || steps.build.outcome != 'success')

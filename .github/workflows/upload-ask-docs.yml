@@ -1,7 +1,8 @@
 # 黑客松鼠的知識庫跟著 master 走：master 上的專案資料或行動指引一變，就重新上傳到 Cloudflare AI Search。
 #
 # 只在 master 觸發，因為 preview 與正式站共用同一個 AI Search 實例，而對外的是 master。
-# 不接在 sync-data.mjs 後面：同步發生在 PR 分支上，那時資料還沒合併。
+# 不接在 sync-data.mjs 後面：手動同步發生在 PR 分支上，那時資料還沒合併。
+# 每週自動同步（sync-data.yml）直接推 master，但 github.token 推的 commit 觸發不了這裡，所以由它用 workflow_dispatch 叫。
 #
 # 需要兩個 repo secret：CF_ACCOUNT_ID、AI_SEARCH_ADMIN_TOKEN（Account › AI Search:Edit）。
 # 只傳有變的文件（見 upload-ask-docs.mjs 檔頭）：平常幾分鐘；沒有上次的清單時全部重傳，約 15–20 分鐘。
