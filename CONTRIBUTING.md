@@ -40,7 +40,7 @@ flowchart TD
 - **分類不在 Airtable 裡，也不在開放資料裡。** 站上的十七個議題分類是這個網站自己的編輯判斷，照 2026-07 公民科技需求問卷的議題領域切。專案怎麼歸類：先看人工覆蓋清單（`classification.ts` 的 `overrides`），沒有就取 Airtable 上**第一個**影響力類別對應過去。
 - **行動指引文章不在開放資料裡。** 只存在網站上。
 - **有兩個正本。** 專案在 Airtable，文章在 HackMD。
-- **黑客松鼠（右下角的問答機器人）的知識庫跟著 master 走，不跟著網頁走。** 專案資料或行動指引合併進 master 後，GitHub Action（`.github/workflows/upload-ask-docs.yml`）會重新產出知識庫、上傳到 Cloudflare AI Search，約 15–20 分鐘。preview 和正式站共用同一份知識庫，所以 preview 上的松鼠講的是 master 的資料。
+- **黑客松鼠（右下角的問答機器人）的知識庫跟著 master 走，不跟著網頁走。** 專案資料或行動指引合併進 master 後，GitHub Action（`.github/workflows/upload-ask-docs.yml`）會重新產出知識庫，把有變的文件上傳到 Cloudflare AI Search。平常只傳幾份、幾分鐘內生效；上次的上傳清單不見時（例如超過 7 天沒跑）會全部重傳，要排 70～90 分鐘才全部生效，期間松鼠照舊用舊的回答。preview 和正式站共用同一份知識庫，所以 preview 上的松鼠講的是 master 的資料。
 
 ### 已知會出錯的地方
 
