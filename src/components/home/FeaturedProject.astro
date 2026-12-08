@@ -1,6 +1,7 @@
 ---
 import { featurePool } from "../../lib/projects";
 import { categoryBySlug } from "../../data/categories";
+import Squirrel from "../ask/Squirrel.astro";
 
 // 池子不是全部的專案，是「有話可說、也有地方可去」的那些（條件見 featurePool）。
 // 抽到一個開天窗的專案比沒有隨機更糟。
@@ -26,6 +27,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
 ---
 
 <aside class="featured" aria-label="隨機推薦的專案">
+  <span class="featured-sq sq-palette" id="featured-sq" aria-hidden="true"><Squirrel size={84} /></span>
   <div class="featured-head">
     <span>隨機挑一個</span>
     <span class="num" id="featured-progress" aria-live="polite">{pool.length} 個可看</span>
@@ -54,6 +56,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
 <style>
   /* 疊在 hero 的粒子場上，所以底是半透明的卡片色；hero 跟著主題走，這裡也只吃色票 */
   .featured {
+    position: relative;
     border: 1px solid var(--line);
     background: color-mix(in srgb, var(--surface) 72%, transparent);
     backdrop-filter: blur(10px);
@@ -63,6 +66,24 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     flex-direction: column;
     gap: 0.9rem;
     min-width: 0;
+  }
+  /* 黑客松鼠坐在卡片上緣：腳踩在邊框上，抱著筆電。按「換一個」時跳一下 */
+  .featured-sq {
+    position: absolute;
+    right: 1.1rem;
+    top: -76px;
+    line-height: 0;
+    pointer-events: none;
+  }
+  .featured-sq.hop { animation: hop 0.5s var(--ease-out-expo); }
+  @keyframes hop {
+    0% { transform: translateY(0); }
+    35% { transform: translateY(-14px) rotate(-4deg); }
+    70% { transform: translateY(0) scaleY(0.94); }
+    100% { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .featured-sq.hop { animation: none; }
   }
   .featured-head {
     display: flex;
@@ -206,5 +227,11 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
 
   // 進站先抽一個（覆蓋掉伺服器端那張靜態卡），之後每按一次換一個
   pick(true);
-  el.shuffle?.addEventListener("click", () => pick(true));
+  const sq = document.getElementById("featured-sq");
+  el.shuffle?.addEventListener("click", () => {
+    pick(true);
+    sq?.classList.remove("hop");
+    void sq?.offsetWidth;
+    sq?.classList.add("hop");
+  });
 </script>

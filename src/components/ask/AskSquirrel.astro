@@ -76,7 +76,8 @@ const examples = [
 
 <style is:global>
   /* 用 is:global：訊息是 JS 動態加的，scoped 樣式套不到。每條規則都以 .ask 開頭，不會漏到別的地方 */
-  .ask {
+  /* .sq-palette 給站上其他地方出場的松鼠用（首頁推薦卡上那隻），同一組顏色 */
+  .ask, .sq-palette {
     --sq-fur: #e0823f;
     --sq-fur2: #c2662c;
     --sq-fur3: #9a4c1e;
@@ -92,7 +93,7 @@ const examples = [
     --sq-laptop2: #a9b7c2;
   }
   /* 深色底上，深青色帽 T 會消失，換成亮一點的青 */
-  :root[data-theme="dark"] .ask {
+  :root[data-theme="dark"] .ask, :root[data-theme="dark"] .sq-palette {
     --sq-fur: #e08549;
     --sq-fur2: #c46a37;
     --sq-tail: #d0733d;
