@@ -158,7 +158,8 @@ function resolveCategory(name: string, impact: string[]): [CategorySlug, boolean
   return ["community", false];
 }
 
-const seen = new Map<string, number>();
+// 「new」是推薦新專案的頁面（/p/new）。先占住，萬一有專案的 slug 剛好是 new，會被編成 new-2，不會被那一頁蓋掉
+const seen = new Map<string, number>([["new", 1]]);
 
 export const allProjects: Project[] = (raw.records as AirtableRecord[])
   .map((r) => {
