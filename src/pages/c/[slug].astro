@@ -58,9 +58,10 @@ const jsonLd = {
       {sorted.map((p, i) => <ProjectCard project={p} index={i} />)}
     </div>
 
-    {missing > 0 && (
+    {(missing > 0 || suggestEditEnabled) && (
       <p class="mt-8 rounded-lg border p-4 text-sm" style="border-color:var(--line);background:var(--surface-2);color:var(--ink-muted)">
-        <span class="num">{missing}</span> 個專案還沒有介紹{suggestEditEnabled ? "，認識的話可以幫它補一句。" : "。"}
+        {missing > 0 && <><span class="num">{missing}</span> 個專案還沒有介紹{suggestEditEnabled ? "，認識的話可以幫它補一句。" : "。"}</>}
+        {suggestEditEnabled && <a href="/p/new" style="color:var(--accent)">推薦還沒收錄的專案 →</a>}
       </p>
     )}
   </div>

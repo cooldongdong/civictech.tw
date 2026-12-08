@@ -24,7 +24,8 @@ const values = {
   website: text("Website URL"),
   github: text("github"),
   document: text("document"),
-  facebook: text("Facebook Page Link"),
+  // 討論的地方：表單只有一格，Slack 頻道優先；送出時 civictech-tw-data 依格式分流回 slack channel／non-slack
+  venue: text("slack channel") ? `#${text("slack channel")!.replace(/^#/, "")}` : text("non-slack"),
 };
 ---
 

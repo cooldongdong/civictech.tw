@@ -18,13 +18,13 @@ const { projectId, label, values } = Astro.props;
 const v = (k: string) => values[k]?.trim() ?? "";
 
 const fields: { id: string; label: string; type?: string; hint?: string; wide?: boolean; rows?: number }[] = [
-  { id: "name", label: "專案名稱", hint: "改名會連帶改到專案頁的網址" },
-  { id: "name_en", label: "英文名稱", hint: "改名會連帶改到專案頁的網址" },
+  { id: "name", label: "專案名稱", hint: "改名會改到專案頁的網址" },
+  { id: "name_en", label: "英文名稱" },
   { id: "intro", label: "簡介", wide: true, rows: 5, hint: "這個專案在做什麼、解決誰的什麼問題。兩三句就好" },
   { id: "website", label: "官方網站", type: "url" },
-  { id: "github", label: "原始碼", type: "url", hint: "改了也會連帶改到專案頁的網址" },
+  { id: "github", label: "原始碼", type: "url" },
   { id: "document", label: "專案文件", type: "url", hint: "共筆、簡報或說明文件" },
-  { id: "facebook", label: "Facebook", type: "url" },
+  { id: "venue", label: "討論的地方", hint: "#頻道名稱，或討論區的網址" },
 ];
 ---
 <form class="edit-form" data-project-id={projectId} data-label={label} data-repo={SUGGEST_REPO} data-email={CONTACT_EMAIL}>
@@ -49,14 +49,6 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
     <button class="btn primary" type="submit">到 GitHub 送出</button>
     <a class="btn" href="#" data-mail>沒有 GitHub 帳號？寄信給揪松團</a>
   </div>
-  <p class="small">
-    「到 GitHub 送出」會打開一張填好的 issue，按下 Submit 之後會自動開 PR，管理員看過後合併，隔天就會更新到網站上。
-    需要 <a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">GitHub 帳號</a>（免費）。
-    不想註冊的話，寄信也可以：信會幫你寫好，揪松團收到後點信裡的連結就能代你送出。
-  </p>
-  <p class="small">
-    清空一個欄位目前做不到（留空等於不改）。想刪掉錯的內容，請在「為什麼要改」裡寫明，管理員會處理。
-  </p>
 </form>
 
 <script>
@@ -78,6 +70,7 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
       if (Object.keys(f).filter((k) => k !== "reason").length === 0) return "沒有改到任何欄位。";
       const bad = inputs().find((el) => el.type === "url" && f[el.name] && !/^https?:\/\/\S+$/.test(f[el.name]));
       if (bad) return `「${bad.dataset.label}」要以 http:// 或 https:// 開頭。`;
+      if (f.venue && !/^https?:\/\/\S+$/.test(f.venue) && !/^#?[\p{L}\p{N}_-]+$/u.test(f.venue)) return "「討論的地方」請填 #頻道名稱，或討論區的網址。";
       if (!f.reason) return "請寫一下為什麼要改。";
       return null;
     };
@@ -155,6 +148,4 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
   }
   .btn:hover { border-color: var(--ink-muted); }
   .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
-  .small { font-size: .85rem; margin: 12px 0 0; max-width: 44rem; color: var(--ink-muted); }
-  .small a { color: var(--accent); }
 </style>

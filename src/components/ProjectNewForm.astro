@@ -1,0 +1,192 @@
+---
+// 推薦新專案的表單。跟 ProjectEditForm 一樣不直接改資料：組好一張 GitHub issue（欄位預先填好），
+// civictech-tw-data 的 workflow 轉成 PR、管理員合併後填進 Airtable 專案表的一筆空白列。
+//
+// 欄位的 id 必須跟 civictech-tw-data/.github/ISSUE_TEMPLATE/new-project.yml 的 id 一致，
+// GitHub 才會照網址參數預填；對不上的參數會被靜靜忽略。
+import { CONTACT_EMAIL, SUGGEST_REPO } from "../lib/suggest";
+import { allProjects } from "../lib/projects";
+import raw from "../data/projects.json";
+
+// 影響力類別：從資料裡收集，照編號排。跟 new-project.yml 的下拉選單是同一份清單
+const categories = [
+  ...new Set((raw.records as { fields: Record<string, any> }[]).flatMap((r) => (r.fields["影響力類別"] ?? []).map((c: any) => c.name as string))),
+].sort((a, b) => parseInt(a) - parseInt(b));
+
+// 送出前在瀏覽器比對有沒有收錄過：名稱一樣的擋下來，網址一樣的提醒
+const known = allProjects.map((p) => ({ name: p.name, slug: p.slug, urls: [p.website, p.github].filter(Boolean) }));
+
+const fields: { id: string; label: string; type?: string; hint?: string; wide?: boolean; rows?: number; required?: boolean; placeholder?: string }[] = [
+  { id: "name", label: "專案名稱", required: true },
+  { id: "name_en", label: "英文名稱" },
+  { id: "intro", label: "簡介", wide: true, rows: 5, required: true, hint: "這個專案在做什麼、解決誰的什麼問題。兩三句就好" },
+  { id: "website", label: "官方網站", type: "url", placeholder: "https://…" },
+  { id: "github", label: "原始碼", type: "url", placeholder: "https://github.com/…" },
+  { id: "document", label: "專案文件", type: "url", hint: "共筆、簡報或說明文件" },
+  { id: "venue", label: "討論的地方", wide: true, placeholder: "#頻道名稱 或 https://…" },
+];
+---
+<form class="new-form" data-repo={SUGGEST_REPO} data-email={CONTACT_EMAIL}>
+  <script type="application/json" data-known set:html={JSON.stringify(known)} />
+  <div class="grid">
+    {fields.map((f) => (
+      <label class:list={["field", { wide: f.wide }]}>
+        <span class="l">{f.label}{f.required && <span class="req">必填</span>}</span>
+        {f.rows
+          ? <textarea name={f.id} rows={f.rows} data-label={f.label} required={f.required} />
+          : <input name={f.id} type={f.type ?? "text"} data-label={f.label} required={f.required} placeholder={f.placeholder} />}
+        {f.id === "name" && <span class="hint dup" data-dup hidden />}
+        {f.hint && <span class="hint">{f.hint}</span>}
+      </label>
+    ))}
+    <fieldset class="field wide cats">
+      <legend class="l">影響力類別</legend>
+      <div class="cat-grid">
+        {categories.map((c) => (
+          <label class="cat"><input type="checkbox" name="categories" value={c} /><span>{c.replace(/^\d+-(SDGS-)?/, "")}</span></label>
+        ))}
+      </div>
+    </fieldset>
+    <label class="field wide">
+      <span class="l">補充說明</span>
+      <textarea name="note" rows="3" placeholder="例如你跟這個專案的關係、還有哪些相關連結" />
+    </label>
+  </div>
+
+  <p class="err" data-err hidden></p>
+  <div class="actions">
+    <button class="btn primary" type="submit">到 GitHub 送出</button>
+    <a class="btn" href="#" data-mail>沒有 GitHub 帳號？寄信給揪松團</a>
+  </div>
+</form>
+
+<script>
+  const norm = (s: string) => s.trim().toLowerCase();
+  const normUrl = (u: string) => norm(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+
+  for (const form of document.querySelectorAll<HTMLFormElement>(".new-form")) {
+    const err = form.querySelector<HTMLElement>("[data-err]")!;
+    const dupHint = form.querySelector<HTMLElement>("[data-dup]")!;
+    const known: { name: string; slug: string; urls: string[] }[] = JSON.parse(form.querySelector("[data-known]")!.textContent!);
+    const texts = () => [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name]:not([type=checkbox]), textarea[name]")];
+    const sameName = (name: string) => known.find((p) => norm(p.name) === norm(name));
+
+    // 名稱一打完就告訴對方：已經有了的話，該去的是那個專案的「建議修改」
+    const nameInput = form.querySelector<HTMLInputElement>("input[name=name]")!;
+    const checkName = () => {
+      const hit = nameInput.value.trim() && sameName(nameInput.value);
+      dupHint.hidden = !hit;
+      dupHint.innerHTML = hit ? `已經收錄了：<a href="/p/${hit.slug}">${hit.name}</a>。要補資料請到它的頁面按「建議修改」` : "";
+    };
+    nameInput.addEventListener("input", checkName);
+    // 從搜尋「找不到」過來的會帶 ?name=，先填好
+    const preset = new URLSearchParams(location.search).get("name")?.trim();
+    if (preset && !nameInput.value) { nameInput.value = preset.slice(0, 120); checkName(); }
+
+    const collect = () => {
+      const out: Record<string, string> = {};
+      for (const el of texts()) {
+        const v = el.value.trim();
+        if (v) out[el.name] = v;
+      }
+      // GitHub 表單的下拉選單不吃網址參數，勾的類別改寫在補充說明第一行，civictech-tw-data 那邊會讀出來
+      const cats = [...form.querySelectorAll<HTMLInputElement>("input[name=categories]:checked")].map((el) => el.value);
+      if (cats.length) out.note = [`建議影響力類別：${cats.join(", ")}`, out.note].filter(Boolean).join("\n");
+      return out;
+    };
+    const check = (f: Record<string, string>) => {
+      if (!f.name) return "請填專案名稱。";
+      const hit = sameName(f.name);
+      if (hit) return `「${hit.name}」已經收錄了，請到它的頁面按「建議修改」。`;
+      if (!f.intro) return "請寫一下簡介。";
+      const bad = texts().find((el) => el.type === "url" && f[el.name] && !/^https?:\/\/\S+$/.test(f[el.name]));
+      if (bad) return `「${bad.dataset.label}」要以 http:// 或 https:// 開頭。`;
+      if (f.venue && !/^https?:\/\/\S+$/.test(f.venue) && !/^#?[\p{L}\p{N}_-]+$/u.test(f.venue)) return "「討論的地方」請填 #頻道名稱，或討論區的網址。";
+      return null;
+    };
+    const validate = () => {
+      const f = collect();
+      const problem = check(f);
+      err.hidden = !problem;
+      err.textContent = problem ?? "";
+      return problem ? null : f;
+    };
+    // 網址跟已收錄的一樣不一定是重複（同一個組織的 GitHub），只提醒、不擋
+    const sameUrl = (f: Record<string, string>) =>
+      known.find((p) => p.urls.some((u) => [f.website, f.github].some((x) => x && normUrl(x) === normUrl(u))));
+
+    const issueUrl = (f: Record<string, string>, viaEmail = false) => {
+      const q = new URLSearchParams({ template: "new-project.yml", title: `新增：${f.name}` });
+      for (const [k, v] of Object.entries(f)) q.set(k, v);
+      // 「（來信轉交）」自成一行：「建議影響力類別：」要在行首，civictech-tw-data 才讀得到
+      if (viaEmail) q.set("note", ["（來信轉交）", f.note].filter(Boolean).join("\n"));
+      return `${form.dataset.repo}/issues/new?${q}`;
+    };
+
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const f = validate();
+      if (!f) return;
+      const hit = sameUrl(f);
+      if (hit && !confirm(`網址跟已收錄的「${hit.name}」一樣。確定是不同的專案嗎？`)) return;
+      window.open(issueUrl(f), "_blank", "noopener");
+    });
+
+    form.querySelector<HTMLAnchorElement>("[data-mail]")!.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const f = validate();
+      if (!f) return;
+      const byName = Object.fromEntries(texts().map((el) => [el.name, el]));
+      const body = [
+        "我想推薦一個專案收進台灣公民科技資料庫（civictech.tw）：",
+        "",
+        ...Object.entries(f).map(([k, v]) => `・${k === "note" ? "補充說明" : byName[k]?.dataset.label ?? k}：${v}`),
+        "",
+        "――――",
+        "給揪松團：點下面的連結，GitHub 上的表單已經照這封信填好，確認後按 Submit 就會自動開 PR。",
+        issueUrl(f, true),
+      ].join("\n");
+      const subject = `［civictech.tw］推薦專案：${f.name}`;
+      location.href = `mailto:${form.dataset.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    });
+  }
+</script>
+
+<style>
+  .grid { display: grid; gap: 18px; }
+  @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  fieldset.field { border: 0; margin: 0; padding: 0; }
+  .l { font-size: .875rem; font-weight: 600; color: var(--ink); padding: 0; }
+  .req { margin-left: 6px; font-size: .75rem; font-weight: 500; color: var(--accent); }
+  input:not([type=checkbox]), textarea {
+    width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: .95rem; line-height: 1.6;
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .hint { font-size: .8rem; color: var(--ink-muted); }
+  .dup { color: var(--gap); }
+  .dup :global(a) { color: var(--accent); }
+  /* 影響力類別做成會換行的標籤：一行一個勾選框在手機上有 782px 高（2026-12-08）。
+     選中只換顏色、不換字重與邊框粗細，旁邊的標籤不會被擠動 */
+  .cat-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .cat {
+    position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
+    border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface);
+    font-size: .875rem; color: var(--ink); cursor: pointer; user-select: none;
+  }
+  .cat:hover { border-color: var(--ink-muted); }
+  .cat input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .cat:has(input:checked) { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+  .cat:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .err { color: var(--gap); margin: 16px 0 0; font-size: .9rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .btn {
+    display: inline-flex; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font: inherit; font-size: .9rem;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink-muted); }
+  .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+</style>

@@ -42,6 +42,28 @@ export interface Project {
   summary?: string;
   /** g0v Slack 頻道。archiveUrl 是封存站的頻道頁；對不到 ID 時沒有（只給加入連結） */
   slack?: { name: string; archiveUrl?: string };
+  /** Slack 以外的討論處（資料庫的 non-slack 欄：FB 社團、Discord、LINE 社群…）。label 依網域取 */
+  venue?: { label: string; url: string };
+}
+
+// non-slack 欄的網址 → 給讀者看的名稱。認不得的網域就直接顯示網域
+function venueOf(v: unknown): Project["venue"] {
+  const url = cleanUrl(v);
+  if (!url) return undefined;
+  const rules: [RegExp, string][] = [
+    [/facebook\.com\/groups\//, "Facebook 社團"],
+    [/(facebook\.com|fb\.me|fb\.com)\//, "Facebook"],
+    [/discord\.(gg|com)\//, "Discord"],
+    [/line\.me\//, "LINE 社群"],
+    [/github\.com\/.+\/discussions/, "GitHub Discussions"],
+    [/threads\.(net|com)\//, "Threads"],
+  ];
+  const hit = rules.find(([re]) => re.test(url));
+  let label = hit?.[1];
+  if (!label) {
+    try { label = new URL(url).hostname.replace(/^www\./, ""); } catch { return undefined; }
+  }
+  return { label, url };
 }
 
 const SLACK_ARCHIVE = "https://g0v-slack-archive.g0v.ronny.tw/index/channel/";
@@ -136,7 +158,8 @@ function resolveCategory(name: string, impact: string[]): [CategorySlug, boolean
   return ["community", false];
 }
 
-const seen = new Map<string, number>();
+// 「new」是推薦新專案的頁面（/p/new）。先占住，萬一有專案的 slug 剛好是 new，會被編成 new-2，不會被那一頁蓋掉
+const seen = new Map<string, number>([["new", 1]]);
 
 export const allProjects: Project[] = (raw.records as AirtableRecord[])
   .map((r) => {
@@ -186,6 +209,7 @@ export const allProjects: Project[] = (raw.records as AirtableRecord[])
       aiInsightSources: parseSources(f["AI insight sources"]),
       aiInsightDate: clean(f["AI insight generated"]),
       slack: slackOf(f["slack channel"]) ?? slackOf(insightChannel(f["AI insight"])),
+      venue: venueOf(f["non-slack"]),
       summary: aiInsight?.find((l) => l.label === "做什麼")?.text ?? (introIsBareUrl ? undefined : introRaw),
     };
   })

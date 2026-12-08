@@ -8,6 +8,7 @@
 // 搜不到想要的，最底下一鍵把字帶去問黑客松鼠（只填進輸入框，不自動送出：送一次就花一次額度）。
 // `npm run dev` 沒有索引，面板會說要 build 後才能用；要試請 `npm run build && npm run preview`。
 
+import { suggestEditEnabled } from "../../lib/suggest";
 
 const tries = ["假訊息", "預算", "立法院", "空氣品質"];
 ---
@@ -25,7 +26,7 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
   </svg>
 </button>
 
-<dialog class="site-search" data-search aria-label="搜尋專案與行動指引">
+<dialog class="site-search" data-search data-suggest={suggestEditEnabled ? "1" : undefined} aria-label="搜尋專案與行動指引">
   <div class="ss-box">
     <div class="ss-head">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -325,6 +326,9 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
     font-size: 0.9rem;
     color: var(--ink-muted);
   }
+  /* 「找不到」下面那一行，跟上一段貼在一起 */
+  .ss-body :global(.ss-empty + .ss-suggest) { padding-top: 0; margin-top: -0.75rem; }
+  .ss-body :global(.ss-suggest a) { color: var(--accent); }
 
   .ss-foot {
     border-top: 1px solid var(--line);
@@ -535,7 +539,11 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
       html = `<ul data-list>${f.hits.map(item).join("")}</ul>${f.hits.length < f.all.length ? `<div data-sentinel>${SKELETON(2)}</div>` : ""}`;
     }
     stopLoading();
-    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${q}」。換個說法，或問問黑客松鼠？</p>`;
+    // 搜不到的時候最可能是「資料庫還沒收這個專案」：給一條路去推薦它，名稱先帶過去
+    const suggest = dialog.dataset.suggest
+      ? `<p class="ss-empty ss-suggest m-0">還沒收錄？<a href="/p/new?name=${encodeURIComponent(input.value.trim())}">推薦這個專案 →</a></p>`
+      : "";
+    results.innerHTML = html || `<p class="ss-empty m-0">找不到「${q}」。換個說法，或問問黑客松鼠？</p>${suggest}`;
     results.scrollTop = 0;
     setActive(0);
     watchSentinel();

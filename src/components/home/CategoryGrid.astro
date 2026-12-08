@@ -1,6 +1,7 @@
 ---
 import { categories } from "../../data/categories";
 import { countByCategory } from "../../lib/projects";
+import { suggestEditEnabled } from "../../lib/suggest";
 
 const cards = categories.map((c) => ({ ...c, count: countByCategory(c.slug) }));
 // 順序是 categories.ts 算好的：問卷勾選率高的在前。首頁只擺前六張，其餘收進下面的清單。
@@ -68,6 +69,12 @@ const more = ranked.slice(6);
         <span class="num cat-count cat-count-sm">{community.count}</span>
       </a>
     </div>
+
+    {suggestEditEnabled && (
+      <p class="mt-6 text-sm" style="color:var(--ink-muted)">
+        <a href="/p/new" class="text-link">推薦一個還沒收錄的專案 →</a>
+      </p>
+    )}
   </div>
 </section>
 
