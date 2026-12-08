@@ -31,8 +31,7 @@ const [mostSplit, mostSplitN] = [...split].sort((a, b) => b[1] - a[1])[0];
     </p>
     <Sankey />
     <p slot="foot">
-      每個專案只算它標的第一個影響力類別。對不上的專案靠一份人工覆蓋清單一筆一筆分，清單在 GitHub 上的
-      <code>src/data/classification.ts</code>，不同意哪一筆，改那一行就好。滑過任一類可以只看它的流向。
+      每個專案只算它標的第一個影響力類別，對不上的靠<a href="https://github.com/cooldongdong/civictech.tw/blob/master/src/data/classification.ts" target="_blank" rel="noopener noreferrer" class="text-link">人工覆蓋清單</a>。
     </p>
   </ChartSection>
 </DataPage>

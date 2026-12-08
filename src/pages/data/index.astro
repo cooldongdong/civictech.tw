@@ -73,9 +73,7 @@ const cards: Record<Kind, { eyebrow: string; n: number; unit: string; line: stri
     <div class="wrap">
       <h1 class="m-0 text-[1.9rem] font-semibold sm:text-[2.4rem]" style="color:var(--ink)">資料總覽</h1>
       <p class="mt-4 max-w-[60ch] text-[0.98rem] leading-relaxed" style="color:var(--ink-muted)">
-        同一批專案，換幾種方式看。資料庫裡共有 <span class="num">{stats.total}</span> 筆，
-        其中 <span class="num">{stats.listed}</span> 筆有簡介或連結、在站上有自己的頁面——下面的圖都只數這 {stats.listed} 筆，
-        跟分類頁的數字對得上。
+        資料庫裡共有 <span class="num">{stats.total}</span> 筆，下面的圖只數在站上有頁面的 <span class="num">{stats.listed}</span> 筆。
       </p>
       <div class="mt-8 grid gap-6 sm:grid-cols-3">
         {leads.map((it) => (

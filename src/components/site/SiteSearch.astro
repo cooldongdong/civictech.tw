@@ -8,10 +8,7 @@
 // 搜不到想要的，最底下一鍵把字帶去問黑客松鼠（只填進輸入框，不自動送出：送一次就花一次額度）。
 // `npm run dev` 沒有索引，面板會說要 build 後才能用；要試請 `npm run build && npm run preview`。
 
-import { listedProjects } from "../../lib/projects";
-import { getGuides } from "../../lib/guides";
 
-const total = listedProjects.length + (await getGuides()).all.length;
 const tries = ["假訊息", "預算", "立法院", "空氣品質"];
 ---
 
@@ -61,7 +58,6 @@ const tries = ["假訊息", "預算", "立法院", "空氣品質"];
 
     <div id="ss-results" class="ss-body thin-scroll" data-search-results aria-live="polite">
       <div class="ss-hint" data-search-hint>
-        <p class="m-0">在 <span class="num">{total}</span> 個專案與行動指引裡找，打字就有結果。</p>
         <p class="ss-tries m-0">
           試試看：
           {tries.map((t) => <button type="button" class="ss-try" data-search-try>{t}</button>)}

@@ -23,7 +23,7 @@ const top = demand[0];
     <p slot="lede">
       2026-07 的需求問卷問了還沒做過專案的 {SURVEY_RESPONDENTS} 個人「想先看哪些議題的資料」。
       最多人勾的是「{top.name}」（{top.demand}%），站上這一類有 {top.supply} 個專案。
-      {gaps.length > 0 && <>標成缺口的 {gaps.length} 類——{gaps.map((g) => `「${g.name}」`).join("")}——需求排在前面，專案數卻排在後面：想找地方出力，可以從這裡開始。</>}
+      {gaps.length > 0 && <>需求排在前面、專案數排在後面的是{gaps.map((g) => `「${g.name}」`).join("")}。</>}
     </p>
     <DemandSupply />
     <p slot="foot">
