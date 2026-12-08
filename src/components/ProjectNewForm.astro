@@ -23,7 +23,7 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
   { id: "website", label: "官方網站", type: "url", placeholder: "https://…" },
   { id: "github", label: "原始碼", type: "url", placeholder: "https://github.com/…" },
   { id: "document", label: "專案文件", type: "url", hint: "共筆、簡報或說明文件" },
-  { id: "venue", label: "討論的地方", wide: true, placeholder: "#頻道名稱 或 https://…", hint: "想參與或想問問題的人該去哪裡找你們。g0v Slack 頻道填「#頻道名稱」，其他填網址（Discord、LINE 社群、Facebook 社團或粉專…）" },
+  { id: "venue", label: "討論的地方", wide: true, placeholder: "#頻道名稱 或 https://…" },
 ];
 ---
 <form class="new-form" data-repo={SUGGEST_REPO} data-email={CONTACT_EMAIL}>
@@ -40,7 +40,7 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
       </label>
     ))}
     <fieldset class="field wide cats">
-      <legend class="l">影響力類別<span class="hint inline">可以複選，不確定就留空，管理員會補</span></legend>
+      <legend class="l">影響力類別</legend>
       <div class="cat-grid">
         {categories.map((c) => (
           <label class="cat"><input type="checkbox" name="categories" value={c} /><span>{c.replace(/^\d+-(SDGS-)?/, "")}</span></label>
@@ -50,7 +50,6 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
     <label class="field wide">
       <span class="l">補充說明</span>
       <textarea name="note" rows="3" placeholder="例如你跟這個專案的關係、還有哪些相關連結" />
-      <span class="hint">這一格不會寫進資料庫，只給管理員看</span>
     </label>
   </div>
 
@@ -59,11 +58,6 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
     <button class="btn primary" type="submit">到 GitHub 送出</button>
     <a class="btn" href="#" data-mail>沒有 GitHub 帳號？寄信給揪松團</a>
   </div>
-  <p class="small">
-    「到 GitHub 送出」會打開一張填好的 issue，按下 Submit 之後會自動開 PR，管理員看過、補上 AI 介紹後合併，下次同步就會出現在網站上。
-    需要 <a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">GitHub 帳號</a>（免費）。
-    不想註冊的話，寄信也可以：信會幫你寫好，揪松團收到後點信裡的連結就能代你送出。
-  </p>
 </form>
 
 <script>
@@ -172,7 +166,6 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
   textarea { resize: vertical; }
   input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
   .hint { font-size: .8rem; color: var(--ink-muted); }
-  .hint.inline { margin-left: 8px; font-weight: 400; }
   .dup { color: var(--gap); }
   .dup :global(a) { color: var(--accent); }
   /* 影響力類別做成會換行的標籤：一行一個勾選框在手機上有 782px 高（2026-12-08）。
@@ -196,6 +189,4 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
   }
   .btn:hover { border-color: var(--ink-muted); }
   .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
-  .small { font-size: .85rem; margin: 12px 0 0; max-width: 44rem; color: var(--ink-muted); }
-  .small a { color: var(--accent); }
 </style>

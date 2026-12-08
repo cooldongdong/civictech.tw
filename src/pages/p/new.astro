@@ -11,7 +11,7 @@ import { suggestEditEnabled } from "../../lib/suggest";
     <a href="/" class="text-sm no-underline" style="color:var(--accent)">← 回到首頁</a>
     <h1 class="mt-5 text-[1.6rem] font-semibold leading-tight sm:text-[2rem]" style="color:var(--ink)">推薦一個專案</h1>
     <p class="mb-8 mt-2 max-w-[44rem] text-base" style="color:var(--ink-muted)">
-      還沒收錄的公民科技專案，自己的或別人的都可以。送出前可以先搜尋一下，確認還沒有收錄。
+      還沒收錄的公民科技專案，自己的或別人的都可以。
     </p>
     {suggestEditEnabled ? <ProjectNewForm /> : <p style="color:var(--ink-muted)">目前暫停受理，請先寄信給揪松團。</p>}
   </article>
