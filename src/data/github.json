@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-07T06:31:06.327Z",
+  "syncedAt": "2026-12-08T06:13:47.237Z",
   "repos": {
     "aga3134/commutag": {
       "fullName": "aga3134/CommuTag",
@@ -9,9 +9,9 @@
     },
     "aiobjectives/tttc-light-js": {
       "fullName": "AIObjectives/tttc-light-js",
-      "pushedAt": "2026-12-07T01:16:55Z",
+      "pushedAt": "2026-12-08T01:17:32Z",
       "archived": false,
-      "stars": 69
+      "stars": 70
     },
     "aki-1201/trafficassignmentmodel-taipei": {
       "fullName": "aKi-1201/TrafficAssignmentModel-Taipei",
@@ -21,7 +21,7 @@
     },
     "begin0808/course_scheduling_system": {
       "fullName": "begin0808/Course_Scheduling_System",
-      "pushedAt": "2026-12-07T03:36:52Z",
+      "pushedAt": "2026-12-08T00:51:47Z",
       "archived": false,
       "stars": 23
     },
@@ -135,7 +135,7 @@
     },
     "g0v/civic-talk-hono": {
       "fullName": "g0v/civic-talk-hono",
-      "pushedAt": "2026-12-07T01:41:15Z",
+      "pushedAt": "2026-12-08T03:41:44Z",
       "archived": false,
       "stars": 4
     },
@@ -144,6 +144,12 @@
       "pushedAt": "2021-06-15T06:02:55Z",
       "archived": false,
       "stars": 5
+    },
+    "g0v/fact-check-api": {
+      "fullName": "g0v/fact-check-api",
+      "pushedAt": "2026-12-05T21:08:16Z",
+      "archived": false,
+      "stars": 4
     },
     "g0v/g0v-shadow": {
       "fullName": "g0v/g0v-shadow",
@@ -325,6 +331,12 @@
       "archived": false,
       "stars": 0
     },
+    "luke871016/tailo_practice": {
+      "fullName": "luke871016/tailo_practice",
+      "pushedAt": "2026-12-05T12:19:39Z",
+      "archived": false,
+      "stars": 0
+    },
     "mashbean/call-in": {
       "fullName": "mashbean/call-in",
       "pushedAt": "2026-09-05T08:12:48Z",
@@ -363,7 +375,7 @@
     },
     "ronnywang/pcc.g0v.ronny.tw": {
       "fullName": "openfunltd/pcc.g0v.ronny.tw",
-      "pushedAt": "2026-12-02T00:59:34Z",
+      "pushedAt": "2026-12-08T04:53:54Z",
       "archived": false,
       "stars": 39
     },
