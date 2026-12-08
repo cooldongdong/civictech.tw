@@ -27,7 +27,7 @@ const extraTotal = impact.extra.reduce((s, c) => s + c.count, 0);
     <p slot="lede">
       Airtable 上每個專案都標了「影響力類別」：前 17 個是聯合國的永續發展目標（SDGs），
       後 3 個是揪松團自己補的。SDGs 17 格加起來是 <span class="num">{sdgTotal}</span>，
-      自己補的 3 格就有 <span class="num">{extraTotal}</span>——很多公民科技專案做的是民主、資訊與開放資料，SDGs 沒有替它們留位置。
+      自己補的 3 格就有 <span class="num">{extraTotal}</span>。
     </p>
     <SdgGrid />
     <p slot="foot">一個專案可以標好幾個類別（{impact.multi} 個專案標了兩個以上），所以各格加總會比專案數多。</p>
