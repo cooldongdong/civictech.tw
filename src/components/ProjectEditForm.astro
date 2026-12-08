@@ -24,7 +24,7 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
   { id: "website", label: "官方網站", type: "url" },
   { id: "github", label: "原始碼", type: "url", hint: "改了也會連帶改到專案頁的網址" },
   { id: "document", label: "專案文件", type: "url", hint: "共筆、簡報或說明文件" },
-  { id: "facebook", label: "Facebook", type: "url" },
+  { id: "venue", label: "討論的地方", hint: "想參與或想問問題的人該去哪裡找。g0v Slack 頻道填「#頻道名稱」，其他填網址（Discord、LINE 社群、Facebook 社團或粉專…）" },
 ];
 ---
 <form class="edit-form" data-project-id={projectId} data-label={label} data-repo={SUGGEST_REPO} data-email={CONTACT_EMAIL}>
@@ -78,6 +78,7 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
       if (Object.keys(f).filter((k) => k !== "reason").length === 0) return "沒有改到任何欄位。";
       const bad = inputs().find((el) => el.type === "url" && f[el.name] && !/^https?:\/\/\S+$/.test(f[el.name]));
       if (bad) return `「${bad.dataset.label}」要以 http:// 或 https:// 開頭。`;
+      if (f.venue && !/^https?:\/\/\S+$/.test(f.venue) && !/^#?[\p{L}\p{N}_-]+$/u.test(f.venue)) return "「討論的地方」請填 #頻道名稱，或討論區的網址。";
       if (!f.reason) return "請寫一下為什麼要改。";
       return null;
     };

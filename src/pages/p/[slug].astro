@@ -24,11 +24,12 @@ const editUrl = editPath(project.slug);
 
 // 「做什麼」放到標題下當導言，其餘幾行排在內文；專案自己寫的 Intro 收進「專案自述」
 const lede = project.aiInsight?.find((l) => l.label === "做什麼")?.text;
-const details = (project.aiInsight ?? []).filter((l) => l.label !== "做什麼");
+const details: { label: string; text: string; url?: string }[] = (project.aiInsight ?? []).filter((l) => l.label !== "做什麼");
 // 有 Slack 頻道的，「討論在哪裡」那行可以點：問使用者要看封存的過去討論，還是去加入 g0v Slack。
-// insight 沒寫討論管道、但資料庫有頻道時，補一行
-if (project.slack && !details.some((l) => l.label === "討論在哪裡")) {
-  details.push({ label: "討論在哪裡", text: `g0v Slack #${project.slack.name}` });
+// insight 沒寫討論管道（寫「不明」的行已被拿掉）、但資料庫有的時候，補一行：先 Slack，再 non-slack 欄的網址
+if (!details.some((l) => l.label === "討論在哪裡")) {
+  if (project.slack) details.push({ label: "討論在哪裡", text: `g0v Slack #${project.slack.name}` });
+  else if (project.venue) details.push({ label: "討論在哪裡", text: project.venue.label, url: project.venue.url });
 }
 
 const links = project.links;
@@ -106,6 +107,8 @@ const jsonLd = {
                         </a>
                       </div>
                     </details>
+                  ) : l.url ? (
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" style="color:var(--accent)">{l.text}</a>
                   ) : l.text}
                 </dd>
               </div>
