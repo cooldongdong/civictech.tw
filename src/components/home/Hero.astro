@@ -21,7 +21,7 @@ const modalSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=1&re
   <div class="wrap relative z-10 grid items-center gap-10 pb-16 pt-28 sm:pb-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:pb-24 lg:pt-32">
     <div>
       <h1 class="text-[2.6rem] font-semibold leading-[1.08] tracking-[-0.035em] sm:text-[3.8rem] lg:text-[4.9rem]" style="color:var(--ink)">
-        想改變的事，<br class="hidden sm:block" />已經有人在做
+        想改變的事，<br class="hidden sm:block" /><span class="hero-mark">已經有人在做</span>
       </h1>
       <p class="mt-5 max-w-[34ch] text-[0.98rem] leading-relaxed sm:text-lg" style="color:var(--ink-2)">
         台灣公民科技專案的目錄。照你關心的議題分，挑一個，去用它，或去找做它的人。
@@ -119,6 +119,24 @@ const modalSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=1&re
   }
   .hero-tip.on { opacity: 1; }
   .hero-tip i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--tint); flex-shrink: 0; }
+  /* 全站唯一的「注意這裡」：琥珀色只用在這道螢光筆和「還沒人寫介紹」的數字。
+     進站時從左刷到右；減少動態效果時直接畫好 */
+  /* 淺色模式的 --gap 是深琥珀，混透明度後變土黃，看起來髒；螢光筆改用深色模式那支亮琥珀 */
+  .hero-mark {
+    --mark: color-mix(in srgb, #f2b94b 62%, transparent);
+    background-image: linear-gradient(var(--mark), var(--mark));
+    background-repeat: no-repeat;
+    background-position: 0 88%;
+    background-size: 100% 0.32em;
+    animation: mark-in 0.9s 0.35s var(--ease-out-expo) backwards;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  :global(html[data-theme="dark"]) .hero-mark { --mark: color-mix(in srgb, #f2b94b 48%, transparent); }
+  @keyframes mark-in { from { background-size: 0% 0.32em; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-mark { animation: none; }
+  }
   .hero-ghost {
     border-color: var(--line-strong);
     background: color-mix(in srgb, var(--surface) 55%, transparent);
