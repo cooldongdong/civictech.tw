@@ -49,7 +49,10 @@ jobs:
           cache: npm
       - run: npm ci
       # 只要 dist/ask-docs.json，不跑 pagefind
+      # 許願池建置時會查 GitHub API；匿名的每小時 60 次是跟共用 IP 的別人搶，帶 token 才不會偶爾 403
       - run: npx astro build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # 上次上傳了什麼（見 upload-ask-docs.mjs 檔頭）。cache 每次存一份新的、取最新的；
       # 7 天沒用會被 GitHub 清掉，清掉就全部重傳一次，不會漏
       - uses: actions/cache/restore@v6
