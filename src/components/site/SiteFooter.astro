@@ -5,6 +5,8 @@ const links = [
   { label: "工作文件與共筆", href: "https://g0v.hackmd.io/@jothon/civictech_doc", note: "會議記錄、規劃、正在討論的事" },
   { label: "開放資料 API", href: "https://data.civictech.tw", note: "整份資料庫的 JSON，免 token、可直接串" },
   { label: "聯繫 jothon 揪松團", href: "https://jothon.g0v.tw/about/", note: "想加入、想提供資料、想合作" },
+  // 原本在首頁開頭的影片按鈕，2026-12-08 讓位給 civictech.tw 介紹短片
+  { label: "g0v 大松紀錄片", href: "https://youtu.be/kitNCWX-aHY", note: "社群的樣子，Sam 與 Taiwan Plus 拍攝" },
 ];
 ---
 
@@ -14,10 +16,10 @@ const links = [
       這個資料庫是社群一起填的
     </h2>
     <p class="mb-10 mt-3 max-w-[54ch] text-[0.95rem] leading-relaxed" style="color:var(--ink-muted)">
-      工作文件全部公開。要補一個專案、修一筆資料、或是把整份資料拿去做別的東西，都不用先問誰。想先看看社群長什麼樣子？<a href="https://youtu.be/kitNCWX-aHY" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">g0v 大松紀錄片</a>（g0v contributor Sam 與 Taiwan Plus 團隊拍攝）。
+      工作文件全部公開。要補一個專案、修一筆資料、或是把整份資料拿去做別的東西，都不用先問誰。
     </p>
 
-    <ul class="m-0 grid list-none gap-px overflow-hidden rounded-lg border p-0 sm:grid-cols-3" style="border-color:var(--line);background:var(--line)">
+    <ul class="m-0 grid list-none gap-px overflow-hidden rounded-lg border p-0 sm:grid-cols-2 lg:grid-cols-4" style="border-color:var(--line);background:var(--line)">
       {links.map((l) => (
         <li>
           <a
