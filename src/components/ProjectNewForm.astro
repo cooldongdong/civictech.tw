@@ -1,0 +1,189 @@
+---
+// 推薦新專案的表單。跟 ProjectEditForm 一樣不直接改資料：組好一張 GitHub issue（欄位預先填好），
+// civictech-tw-data 的 workflow 轉成 PR、管理員合併後填進 Airtable 專案表的一筆空白列。
+//
+// 欄位的 id 必須跟 civictech-tw-data/.github/ISSUE_TEMPLATE/new-project.yml 的 id 一致，
+// GitHub 才會照網址參數預填；對不上的參數會被靜靜忽略。
+import { CONTACT_EMAIL, SUGGEST_REPO } from "../lib/suggest";
+import { allProjects } from "../lib/projects";
+import raw from "../data/projects.json";
+
+// 影響力類別：從資料裡收集，照編號排。跟 new-project.yml 的下拉選單是同一份清單
+const categories = [
+  ...new Set((raw.records as { fields: Record<string, any> }[]).flatMap((r) => (r.fields["影響力類別"] ?? []).map((c: any) => c.name as string))),
+].sort((a, b) => parseInt(a) - parseInt(b));
+
+// 送出前在瀏覽器比對有沒有收錄過：名稱一樣的擋下來，網址一樣的提醒
+const known = allProjects.map((p) => ({ name: p.name, slug: p.slug, urls: [p.website, p.github].filter(Boolean) }));
+
+const fields: { id: string; label: string; type?: string; hint?: string; wide?: boolean; rows?: number; required?: boolean; placeholder?: string }[] = [
+  { id: "name", label: "專案名稱", required: true },
+  { id: "name_en", label: "英文名稱" },
+  { id: "intro", label: "簡介", wide: true, rows: 5, required: true, hint: "這個專案在做什麼、解決誰的什麼問題。兩三句就好" },
+  { id: "website", label: "官方網站", type: "url", placeholder: "https://…" },
+  { id: "github", label: "原始碼", type: "url", placeholder: "https://github.com/…" },
+  { id: "document", label: "專案文件", type: "url", hint: "共筆、簡報或說明文件" },
+  { id: "facebook", label: "Facebook", type: "url" },
+  { id: "slack", label: "g0v Slack 頻道", placeholder: "#頻道名稱", hint: "有在 g0v Slack 討論的話" },
+];
+---
+<form class="new-form" data-repo={SUGGEST_REPO} data-email={CONTACT_EMAIL}>
+  <script type="application/json" data-known set:html={JSON.stringify(known)} />
+  <div class="grid">
+    {fields.map((f) => (
+      <label class:list={["field", { wide: f.wide }]}>
+        <span class="l">{f.label}{f.required && <span class="req">必填</span>}</span>
+        {f.rows
+          ? <textarea name={f.id} rows={f.rows} data-label={f.label} required={f.required} />
+          : <input name={f.id} type={f.type ?? "text"} data-label={f.label} required={f.required} placeholder={f.placeholder} />}
+        {f.id === "name" && <span class="hint dup" data-dup hidden />}
+        {f.hint && <span class="hint">{f.hint}</span>}
+      </label>
+    ))}
+    <fieldset class="field wide cats">
+      <legend class="l">影響力類別<span class="hint inline">可以複選，不確定就留空，管理員會補</span></legend>
+      <div class="cat-grid">
+        {categories.map((c) => (
+          <label class="cat"><input type="checkbox" name="categories" value={c} /><span>{c.replace(/^\d+-(SDGS-)?/, "")}</span></label>
+        ))}
+      </div>
+    </fieldset>
+    <label class="field wide">
+      <span class="l">補充說明</span>
+      <textarea name="note" rows="3" placeholder="例如你跟這個專案的關係、還有哪些相關連結" />
+      <span class="hint">這一格不會寫進資料庫，只給管理員看</span>
+    </label>
+  </div>
+
+  <p class="err" data-err hidden></p>
+  <div class="actions">
+    <button class="btn primary" type="submit">到 GitHub 送出</button>
+    <a class="btn" href="#" data-mail>沒有 GitHub 帳號？寄信給揪松團</a>
+  </div>
+  <p class="small">
+    「到 GitHub 送出」會打開一張填好的 issue，按下 Submit 之後會自動開 PR，管理員看過、補上 AI 介紹後合併，下次同步就會出現在網站上。
+    需要 <a href="https://github.com/signup" target="_blank" rel="noopener noreferrer">GitHub 帳號</a>（免費）。
+    不想註冊的話，寄信也可以：信會幫你寫好，揪松團收到後點信裡的連結就能代你送出。
+  </p>
+</form>
+
+<script>
+  const norm = (s: string) => s.trim().toLowerCase();
+  const normUrl = (u: string) => norm(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+
+  for (const form of document.querySelectorAll<HTMLFormElement>(".new-form")) {
+    const err = form.querySelector<HTMLElement>("[data-err]")!;
+    const dupHint = form.querySelector<HTMLElement>("[data-dup]")!;
+    const known: { name: string; slug: string; urls: string[] }[] = JSON.parse(form.querySelector("[data-known]")!.textContent!);
+    const texts = () => [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[name]:not([type=checkbox]), textarea[name]")];
+    const sameName = (name: string) => known.find((p) => norm(p.name) === norm(name));
+
+    // 名稱一打完就告訴對方：已經有了的話，該去的是那個專案的「建議修改」
+    const nameInput = form.querySelector<HTMLInputElement>("input[name=name]")!;
+    nameInput.addEventListener("input", () => {
+      const hit = nameInput.value.trim() && sameName(nameInput.value);
+      dupHint.hidden = !hit;
+      dupHint.innerHTML = hit ? `已經收錄了：<a href="/p/${hit.slug}">${hit.name}</a>。要補資料請到它的頁面按「建議修改」` : "";
+    });
+
+    const collect = () => {
+      const out: Record<string, string> = {};
+      for (const el of texts()) {
+        const v = el.value.trim();
+        if (v) out[el.name] = el.name === "slack" ? v.replace(/^#/, "") : v;
+      }
+      const cats = [...form.querySelectorAll<HTMLInputElement>("input[name=categories]:checked")].map((el) => el.value);
+      if (cats.length) out.categories = cats.join(", ");
+      return out;
+    };
+    const check = (f: Record<string, string>) => {
+      if (!f.name) return "請填專案名稱。";
+      const hit = sameName(f.name);
+      if (hit) return `「${hit.name}」已經收錄了，請到它的頁面按「建議修改」。`;
+      if (!f.intro) return "請寫一下簡介。";
+      const bad = texts().find((el) => el.type === "url" && f[el.name] && !/^https?:\/\/\S+$/.test(f[el.name]));
+      if (bad) return `「${bad.dataset.label}」要以 http:// 或 https:// 開頭。`;
+      if (f.slack && /[\s,]/.test(f.slack)) return "「g0v Slack 頻道」只要填頻道名稱。";
+      return null;
+    };
+    const validate = () => {
+      const f = collect();
+      const problem = check(f);
+      err.hidden = !problem;
+      err.textContent = problem ?? "";
+      return problem ? null : f;
+    };
+    // 網址跟已收錄的一樣不一定是重複（同一個組織的 GitHub），只提醒、不擋
+    const sameUrl = (f: Record<string, string>) =>
+      known.find((p) => p.urls.some((u) => [f.website, f.github].some((x) => x && normUrl(x) === normUrl(u))));
+
+    const issueUrl = (f: Record<string, string>, viaEmail = false) => {
+      const q = new URLSearchParams({ template: "new-project.yml", title: `新增：${f.name}` });
+      for (const [k, v] of Object.entries(f)) q.set(k, v);
+      if (viaEmail) q.set("note", `（來信轉交）${f.note ?? ""}`);
+      return `${form.dataset.repo}/issues/new?${q}`;
+    };
+
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const f = validate();
+      if (!f) return;
+      const hit = sameUrl(f);
+      if (hit && !confirm(`網址跟已收錄的「${hit.name}」一樣。確定是不同的專案嗎？`)) return;
+      window.open(issueUrl(f), "_blank", "noopener");
+    });
+
+    form.querySelector<HTMLAnchorElement>("[data-mail]")!.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const f = validate();
+      if (!f) return;
+      const byName = Object.fromEntries(texts().map((el) => [el.name, el]));
+      const body = [
+        "我想推薦一個專案收進台灣公民科技資料庫（civictech.tw）：",
+        "",
+        ...Object.entries(f).map(([k, v]) => `・${k === "categories" ? "影響力類別" : k === "note" ? "補充說明" : byName[k]?.dataset.label ?? k}：${v}`),
+        "",
+        "――――",
+        "給揪松團：點下面的連結，GitHub 上的表單已經照這封信填好，確認後按 Submit 就會自動開 PR。",
+        issueUrl(f, true),
+      ].join("\n");
+      const subject = `［civictech.tw］推薦專案：${f.name}`;
+      location.href = `mailto:${form.dataset.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    });
+  }
+</script>
+
+<style>
+  .grid { display: grid; gap: 18px; }
+  @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  fieldset.field { border: 0; margin: 0; padding: 0; }
+  .l { font-size: .875rem; font-weight: 600; color: var(--ink); padding: 0; }
+  .req { margin-left: 6px; font-size: .75rem; font-weight: 500; color: var(--accent); }
+  input:not([type=checkbox]), textarea {
+    width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--ink); font: inherit; font-size: .95rem; line-height: 1.6;
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .hint { font-size: .8rem; color: var(--ink-muted); }
+  .hint.inline { margin-left: 8px; font-weight: 400; }
+  .dup { color: var(--gap); }
+  .dup :global(a) { color: var(--accent); }
+  .cat-grid { display: grid; gap: 6px 16px; margin-top: 4px; }
+  @media (min-width: 640px) { .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 960px) { .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .cat { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink); min-height: 32px; cursor: pointer; }
+  .cat input { width: 16px; height: 16px; accent-color: var(--accent-fill); flex: none; }
+  .err { color: var(--gap); margin: 16px 0 0; font-size: .9rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .btn {
+    display: inline-flex; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 8px;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font: inherit; font-size: .9rem;
+    text-decoration: none; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink-muted); }
+  .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+  .small { font-size: .85rem; margin: 12px 0 0; max-width: 44rem; color: var(--ink-muted); }
+  .small a { color: var(--accent); }
+</style>

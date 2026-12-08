@@ -1,0 +1,18 @@
+---
+import Base from "../layouts/Base.astro";
+import ProjectNewForm from "../components/ProjectNewForm.astro";
+import { suggestEditEnabled } from "../lib/suggest";
+
+// 跟編輯頁同一個開關（PUBLIC_SUGGEST_EDIT=0 時關）：關掉時不放表單，送不出去的表單不要出現
+---
+
+<Base title="推薦一個專案｜台灣公民科技資料庫" description="推薦一個還沒收錄的公民科技專案" noindex>
+  <article class="wrap pt-28 pb-20 sm:pt-32">
+    <a href="/" class="text-sm no-underline" style="color:var(--accent)">← 回到首頁</a>
+    <h1 class="mt-5 text-[1.6rem] font-semibold leading-tight sm:text-[2rem]" style="color:var(--ink)">推薦一個專案</h1>
+    <p class="mb-8 mt-2 max-w-[44rem] text-base" style="color:var(--ink-muted)">
+      還沒收錄的公民科技專案，自己的或別人的都可以。送出前可以先搜尋一下，確認還沒有收錄。
+    </p>
+    {suggestEditEnabled ? <ProjectNewForm /> : <p style="color:var(--ink-muted)">目前暫停受理，請先寄信給揪松團。</p>}
+  </article>
+</Base>
