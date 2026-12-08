@@ -117,6 +117,9 @@ html[data-theme="dark"] {
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
+    /* 捲軸的位置永遠留著：開影片時鎖捲動（body overflow:hidden）捲軸會消失，
+       「永遠顯示捲軸」的電腦上整頁會往右跳 7.5px（2026-12-08 量到） */
+    scrollbar-gutter: stable;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

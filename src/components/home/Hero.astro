@@ -36,7 +36,7 @@ const modalSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=1&re
           class="hero-ghost inline-flex items-center gap-2 rounded-lg border px-5 py-3 text-[0.95rem] transition-colors duration-200"
         >
           <svg width="13" height="13" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><polygon points="0,0 10,6 0,12" /></svg>
-          看 4 分鐘介紹
+          看 3 分鐘介紹
         </button>
       </div>
     </div>
@@ -111,6 +111,9 @@ const modalSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=1&re
   }
   .video-modal.open { opacity: 1; pointer-events: auto; }
   /* 影片燈箱不跟主題走：看影片的背景永遠要暗，所以底下的白字是成立的 */
+  /* html 有 scrollbar-gutter: stable：開影片時捲軸消失，留下的那一條在 fixed 元素蓋不到的地方，
+     會露出一條亮邊。把那一條塗成跟暗底疊在紙色上一樣的顏色 */
+  :global(html:has(.video-modal.open)) { background-color: color-mix(in srgb, rgb(14 19 25) 86%, var(--paper)); }
   .modal-backdrop {
     position: absolute;
     inset: 0;
