@@ -11,18 +11,20 @@ civictech.tw 由兩個 repo 組成：
 
 ```mermaid
 flowchart TD
-  A[(Airtable<br/>正本)] -->|每天 04:00 同步| B[civictech-tw-data<br/>data/v0/]
+  A[(Airtable<br/>正本)] -->|每週一 04:17 同步| B[civictech-tw-data<br/>data/v0/]
   B --> C[data.civictech.tw<br/>開放資料]
-  C -->|維護者手動跑 sync-data.mjs| D[本 repo<br/>src/data/projects.json]
+  C -->|每週一 05:00 自動同步| D[本 repo<br/>src/data/projects.json]
   D --> E[網站<br/>civictech.tw]
   F[(HackMD<br/>行動指引原文)] -->|維護者手動跑 sync-guides.mjs| G[本 repo<br/>src/content/guides/]
   G --> E
   H[本 repo 的編輯判斷<br/>分類、文章分組] --> E
   D -->|合併進 master 後自動上傳| J[黑客松鼠的知識庫<br/>Cloudflare AI Search]
   G -->|合併進 master 後自動上傳| J
-  E -->|專案頁「建議修改」| I[civictech-tw-data<br/>GitHub issue]
+  E -->|專案頁「建議修改」、新增專案表單| I[civictech-tw-data<br/>GitHub issue]
   I -->|自動開 PR，管理員合併| A
 ```
+
+每一條進來的路、以及現在有多少東西停在哪一步，畫在 [data.civictech.tw/flow](https://data.civictech.tw/flow)。
 
 ### 哪一層是正本
 
@@ -36,7 +38,8 @@ flowchart TD
 
 ### 跟直覺不一樣的地方
 
-- **網站不會自己更新。** `data.civictech.tw` 每天同步，但網站用的是 commit 進 repo 的快照，要有人跑 `node scripts/sync-data.mjs` 再 commit。這是刻意的：每次資料變動都是一顆看得到差異的 commit。
+- **網站用的是快照，不是即時資料。** `data.civictech.tw` 每週一 04:17 從 Airtable 同步，網站在 05:00 由 GitHub Action（`.github/workflows/sync-data.yml`）把資料拉進 repo、commit 進 master 後上線。這是刻意的：每次資料變動都是一顆看得到差異的 commit。急的時候，維護者可以先在資料端、再在網站端各手動跑一次同步。
+- **專案在 Airtable 改了，最慢要等到下週一才會出現在網站上。** Airtable 免費方案的 API 額度只夠每週抓一次。
 - **分類不在 Airtable 裡，也不在開放資料裡。** 站上的十七個議題分類是這個網站自己的編輯判斷，照 2026-07 公民科技需求問卷的議題領域切。專案怎麼歸類：先看人工覆蓋清單（`classification.ts` 的 `overrides`），沒有就取 Airtable 上**第一個**影響力類別對應過去。
 - **行動指引文章不在開放資料裡。** 只存在網站上。
 - **有兩個正本。** 專案在 Airtable，文章在 HackMD。
@@ -53,7 +56,7 @@ flowchart TD
 
 會擋住部署的（刻意讓它失敗）：
 
-5. **專案在 Airtable 改名，覆蓋清單就對不上，build 會失敗。** 跑同步的人要先修好覆蓋清單。
+5. **專案在 Airtable 改名，覆蓋清單就對不上，build 會失敗。** 每週同步遇到這種情況不會上線，會改推到 `data/sync-<日期>` 分支並開 issue 通知；修好覆蓋清單後再合併。專案數比上次少超過 5%、或同步腳本出錯，也一樣。
 6. **同步進一篇新文章卻沒有分組，build 會失敗**，並指出是哪一篇。
 
 ## 二、專案介紹（AI insight）怎麼產生
@@ -103,7 +106,7 @@ flowchart TD
 1. 表單會在 civictech-tw-data 開一張 GitHub issue
 2. 自動轉成一份修改申請（`edits/issue-編號.json`）並開 PR
 3. 管理員看過後合併，自動寫回 Airtable
-4. 隔天的同步把它帶回開放資料；網站要等維護者下一次同步才會更新
+4. 下一個週一清晨的同步把它帶回開放資料，接著網站也會更新
 
 寫回前會比對 Airtable 現在的值。如果在你送出之後有人改過同一筆，整份申請就不會寫入，PR 上會留言說明。
 
@@ -112,18 +115,20 @@ flowchart TD
 **現在的限制**：
 
 - 需要 GitHub 帳號。沒有的話，寄信到 [g0v-jothon@googlegroups.com](mailto:g0v-jothon@googlegroups.com)，主旨加上［civictech.tw］。
-- 表單只能改名稱、英文名稱、簡介、官網、原始碼、專案文件、Facebook。
+- 表單只能改名稱、英文名稱、簡介、官網、原始碼、專案文件、討論的地方。
 - **AI 介紹不能從表單改。** 介紹寫錯了，請在 civictech-tw-data [開一張 issue](https://github.com/g0v/civictech-tw-data/issues/new)，附上正確的來源。
 
 ### 新增一個專案
 
-**目前沒有表單。** 請在 civictech-tw-data [開一張 issue](https://github.com/g0v/civictech-tw-data/issues/new)，寫上專案名稱、一兩句簡介和連結，由管理員加進 Airtable。
+填 civictech-tw-data 的「[新增專案](https://github.com/g0v/civictech-tw-data/issues/new?template=new-project.yml)」表單：名稱、簡介、連結、討論的地方、影響力類別。流程跟修改一樣：表單自動轉成申請、開 PR，管理員看過並補上 AI 介紹後合併，下一個週一上站。
 
-新專案上站後會先套用預設分類，可能分錯（見上面「已知會出錯的地方」第 1 點）。如果你知道它該歸哪一類，請在 issue 裡一起寫。
+沒照表單、自己寫的 issue 不會被自動處理，要等管理員看到後手動整理，會慢很多。
+
+新專案上站後會先套用預設分類，可能分錯（見上面「已知會出錯的地方」第 1 點）。如果你知道它該歸哪一類，請在表單的補充說明裡寫。
 
 ### 幫忙產生專案介紹
 
-照第二節的三個步驟跑，把通過檢查的結果和素材包開一張 issue 交給我們。**寫回 Airtable 目前由維護者手動做**，還沒有自動流程。
+照第二節的三個步驟跑，把通過檢查的結果和素材包開一張 issue 交給我們。維護者會把它轉成申請檔（`edits/insight-*.json`）開 PR，合併後自動寫回 Airtable，下一個週一上站。
 
 ### 不同意某個專案的分類
 
