@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ProjectCard from "../../components/ProjectCard.astro";
-import { categories, surveyRate, SURVEY_RESPONDENTS } from "../../data/categories";
+import { categories } from "../../data/categories";
 import { projectsByCategory } from "../../lib/projects";
 import { suggestEditEnabled } from "../../lib/suggest";
 
@@ -50,12 +50,6 @@ const jsonLd = {
         <span class="num text-[1.6rem]" style={`color:var(--c-${category.slug})`}>{projects.length}</span>
       </div>
       <p class="mt-4 max-w-[58ch] text-[0.98rem] leading-relaxed" style="color:var(--ink-muted)">{category.blurb}</p>
-      <p class="mt-4 text-xs" style="color:var(--ink-muted)">
-        分類草稿，待社群討論。
-        {category.survey
-          ? `這一類對應 2026-07 需求問卷的「${category.survey.label}」，還沒做過專案的 ${SURVEY_RESPONDENTS} 人裡有 ${surveyRate(category.survey)}% 想先看。`
-          : "問卷沒問到這一類，是為了讓這些專案有地方放而補的。"}
-      </p>
     </div>
   </header>
 
@@ -66,10 +60,7 @@ const jsonLd = {
 
     {missing > 0 && (
       <p class="mt-8 rounded-lg border p-4 text-sm" style="border-color:var(--line);background:var(--surface-2);color:var(--ink-muted)">
-        這一類裡有 <span class="num">{missing}</span> 個專案還沒有人寫介紹。
-        資料庫是社群一起填的{suggestEditEnabled ? (
-          <>——你認識其中哪一個，點進它的專案頁，按「建議修改」就能幫它補一句話。</>
-        ) : "。"}
+        <span class="num">{missing}</span> 個專案還沒有介紹{suggestEditEnabled ? "，認識的話可以幫它補一句。" : "。"}
       </p>
     )}
 

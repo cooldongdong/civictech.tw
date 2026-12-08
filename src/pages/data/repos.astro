@@ -29,8 +29,7 @@ const repoTiles = [
   >
     <p slot="lede">
       有 <span class="num">{repo.withRepo.length}</span> 個專案在資料庫裡連到自己的 GitHub repo。
-      照最後一次 push 的年份排，可以粗看這些程式碼還有沒有人在動。
-      沒在動不代表專案死了——做完就不必再改的工具很多——但它是一個值得去問一聲的訊號。
+      照最後一次 push 的年份排。
     </p>
     <div class="mb-6 grid gap-4 sm:grid-cols-3">
       {repoTiles.map((t) => (

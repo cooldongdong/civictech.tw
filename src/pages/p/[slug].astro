@@ -99,7 +99,7 @@ const jsonLd = {
                       <div data-pagefind-ignore class="slack-menu absolute left-0 top-full z-10 mt-2 grid min-w-[15rem] gap-1 rounded-lg border p-2 text-sm" style="border-color:var(--line);background:var(--surface)">
                         {project.slack.archiveUrl && (
                           <a href={project.slack.archiveUrl} target="_blank" rel="noopener noreferrer" class="rounded-md px-3 py-2 no-underline" style="color:var(--ink)">
-                            看過去的討論<span class="block text-xs" style="color:var(--ink-muted)">#{project.slack.name} 的封存，免登入</span>
+                            看過去的討論
                           </a>
                         )}
                         <a href="https://join.g0v.tw/" target="_blank" rel="noopener noreferrer" class="rounded-md px-3 py-2 no-underline" style="color:var(--ink)">
@@ -125,12 +125,10 @@ const jsonLd = {
         ) : project.aiInsight ? null : (
           <div data-pagefind-ignore class="rounded-lg border p-5" style="border-color:var(--line);background:var(--surface-2)">
             <p class="m-0 text-[0.95rem]" style="color:var(--ink-muted)">
-              這個專案還沒有人寫介紹。
-              {project.links.length > 0 ? "下面的連結是目前資料庫裡有的全部。" : "資料庫裡目前只有它的名字。"}
-            </p>
-            <p class="mb-0 mt-3 text-sm" style="color:var(--ink-muted)">
-              你認識這個專案嗎？{suggestEditEnabled && <><a href={editUrl} class="text-link">幫它補一句話</a>，或</>}
-              直接寫信給 <a href="https://jothon.g0v.tw/about/" target="_blank" rel="noopener noreferrer" class="text-link">jothon</a>。
+              這個專案還沒有人寫介紹{project.links.length > 0 ? "。" : "，資料庫裡只有它的名字。"}
+              {suggestEditEnabled
+                ? <a href={editUrl} class="text-link">建議修改</a>
+                : <a href="https://jothon.g0v.tw/about/" target="_blank" rel="noopener noreferrer" class="text-link">寫信給 jothon</a>}
             </p>
           </div>
         )}
@@ -202,8 +200,7 @@ const jsonLd = {
             <div data-pagefind-ignore>
               <dt class="mb-1 text-xs">這筆資料有錯或過時？</dt>
               <dd class="m-0">
-                <a href={editUrl} class="text-link">建議修改</a>，
-                管理員看過後合併，隔天同步上線。
+                <a href={editUrl} class="text-link">建議修改</a>
               </dd>
             </div>
           )}

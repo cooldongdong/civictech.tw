@@ -32,17 +32,12 @@ const description = `台灣公民科技資料庫的 ${allTags.length} 種標籤�
       numeric={[2]}
     >
       <p slot="lede">
-        除了議題分類，專案還可以貼標籤：比分類細，一個專案也可以貼好幾個。
-        兩個標籤貼在同一個專案上，就連一條線——它看得出議題之間的交界。
-        連得最廣的是「{tagShortName(net.hub.tag)}」，跟 {net.hub.degree} 個標籤一起出現過。
+        兩個標籤貼在同一個專案上，就連一條線。連得最廣的是「{tagShortName(net.hub.tag)}」，跟 {net.hub.degree} 個標籤一起出現過。
       </p>
       <TagNetworkFull />
       <TagNetwork />
       <p slot="foot">
-        {net.tagged} 個專案有標籤，其中 {net.multiTagged} 個貼了兩個以上。
-        圖上只畫一起出現過 {net.minWeight} 次以上的組合（{net.edges.length} 組、{net.nodes.length} 種標籤）；
-        只一起出現過一次的 {net.omittedPairs} 組，以及從沒跟別的標籤一起出現過的 {net.isolated} 種標籤，沒有畫在圖上，完整的組合在下方表格。
-        點旁的字是縮短過的名稱，滑過去看全名，點一下進到那個標籤的專案。
+        只畫一起出現過 {net.minWeight} 次以上的組合，完整的在下方表格。
       </p>
     </ChartSection>
 
