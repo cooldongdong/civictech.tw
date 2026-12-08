@@ -1,6 +1,7 @@
 ---
 import type { Project } from "../lib/projects";
 import { categoryBySlug } from "../data/categories";
+import Shot from "./Shot.astro";
 
 interface Props {
   project: Project;
@@ -12,6 +13,7 @@ const category = categoryBySlug.get(project.category)!;
 ---
 
 <a href={`/p/${project.slug}`} class="card rise" style={`--i:${Math.min(index, 8)};--tint:var(--c-${project.category})`}>
+  <Shot url={project.website ?? project.links[0]?.url} category={project.category} seed={project.slug} size="sm" spec="佔位｜同一張截圖，裁上半" class="card-shot" />
   {showCategory && <span class="card-cat">{category.name}</span>}
   <h3 class="card-name">
     {project.name}
@@ -51,6 +53,7 @@ const category = categoryBySlug.get(project.category)!;
     border-color: color-mix(in srgb, var(--tint) 50%, var(--line));
     transform: translateY(-2px);
   }
+  .card-shot { margin: -0.35rem -0.45rem 0.35rem; }
   .card-cat {
     font-size: 0.72rem;
     color: var(--tint);

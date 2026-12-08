@@ -1,6 +1,7 @@
 ---
 import { featurePool } from "../../lib/projects";
 import { categoryBySlug } from "../../data/categories";
+import Shot from "../Shot.astro";
 
 // 池子不是全部的專案，是「有話可說、也有地方可去」的那些（條件見 featurePool）。
 // 抽到一個開天窗的專案比沒有隨機更糟。
@@ -18,6 +19,7 @@ const pool = featurePool.map((p) => ({
   intro: blurb(p),
   category: categoryBySlug.get(p.category)!.name,
   categorySlug: p.category,
+  url: p.website ?? p.links[0]?.url ?? "",
 }));
 
 // 沒有 JS 時看到的那一張，不要是「社群自己的工具」——那一袋明講過不是給第一次來的人看的。
@@ -32,6 +34,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
   </div>
 
   <a class="featured-body" id="featured-link" href={`/p/${first.slug}`}>
+    <Shot url={first.url} category={first.categorySlug} seed={first.slug} spec="佔位｜這個專案的首頁截圖" class="featured-shot" />
     <span class="featured-cat" id="featured-cat" data-cat={first.categorySlug}>{first.category}</span>
     <h2 class="featured-name" id="featured-name">{first.name}</h2>
     <p class="featured-intro" id="featured-intro">{first.intro}</p>
@@ -77,6 +80,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     text-decoration: none;
     color: inherit;
   }
+  .featured-body :global(.featured-shot) { margin-bottom: 0.9rem; }
   .featured-cat {
     display: inline-block;
     font-size: 0.72rem;
@@ -159,7 +163,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     pool: document.getElementById("featured-pool"),
   };
 
-  type Item = { slug: string; name: string; intro: string; category: string; categorySlug: string };
+  type Item = { slug: string; name: string; intro: string; category: string; categorySlug: string; url: string };
   const pool: Item[] = el.pool ? JSON.parse(el.pool.textContent || "[]") : [];
 
   function readSeen(): string[] {
@@ -185,6 +189,18 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     el.cat.setAttribute("data-cat", item.categorySlug);
     el.name.textContent = item.name;
     el.intro.textContent = item.intro;
+    // 佔位截圖跟著換：網域、分類色、線稿（雜湊規則跟 Shot.astro 同一套）
+    const shot = el.link.querySelector<HTMLElement>("[data-shot]");
+    if (shot) {
+      let h = 0;
+      for (const ch of item.slug) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      shot.dataset.layout = ["map", "dash", "list"][h % 3];
+      shot.style.setProperty("--tint", `var(--c-${item.categorySlug})`);
+      const u = shot.querySelector("[data-shot-url]");
+      if (u) {
+        try { u.textContent = item.url ? new URL(item.url).hostname.replace(/^www\./, "") : ""; } catch { u.textContent = ""; }
+      }
+    }
     el.progress.textContent = seenCount > 0 ? `你已看過 ${seenCount} / ${pool.length}` : `${pool.length} 個可看`;
     el.link.classList.remove("swap");
     void el.link.offsetWidth;

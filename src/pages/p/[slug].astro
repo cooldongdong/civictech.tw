@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import ProjectCard from "../../components/ProjectCard.astro";
+import Shot from "../../components/Shot.astro";
 import { listedProjects, projectsByCategory } from "../../lib/projects";
 import { categoryBySlug } from "../../data/categories";
 import { parseImpact } from "../../lib/dataviz";
@@ -81,6 +82,10 @@ const jsonLd = {
         <p class="mb-0 mt-5 max-w-[40ch] text-[1.2rem] leading-[1.7] sm:text-[1.35rem]" style="color:var(--ink-2)">{lede}</p>
       )}
     </header>
+
+    <div class="wrap mt-9" data-pagefind-ignore>
+      <Shot url={project.website ?? project.links[0]?.url} category={project.category} seed={project.slug} size="lg" spec="佔位｜首頁第一屏截圖 1600×1000" />
+    </div>
 
     <div class="wrap mt-9 grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-14">
       <div>

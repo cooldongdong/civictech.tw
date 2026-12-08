@@ -1,0 +1,167 @@
+---
+// 專案截圖的佔位：還沒有真的截圖之前，先用瀏覽器框＋線稿看版面效果。
+// 線稿有三種（地圖、儀表板、列表），照 slug 雜湊挑一種，免得整面牆長得一模一樣。
+// 角落的標籤寫「這格之後要放什麼截圖」，順便當成截圖規格的草稿。
+interface Props {
+  url?: string;
+  category: string;
+  seed: string;
+  /** 角落標籤：這格要的截圖 */
+  spec?: string;
+  size?: "lg" | "md" | "sm";
+  class?: string;
+}
+const { url, category, seed, spec, size = "md", class: cls = "" } = Astro.props;
+
+const host = (() => {
+  if (!url) return "";
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+})();
+
+let h = 0;
+for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+const layout = (["map", "dash", "list"] as const)[h % 3];
+---
+
+<figure
+  class={`shot shot-${size} ${cls}`}
+  data-shot
+  data-layout={layout}
+  style={`--tint:var(--c-${category})`}
+  aria-hidden="true"
+>
+  <div class="shot-bar">
+    <span class="shot-dots"><i></i><i></i><i></i></span>
+    <span class="shot-url" data-shot-url>{host}</span>
+  </div>
+  <div class="shot-body">
+    <div class="wf wf-map"><i class="pin p1"></i><i class="pin p2"></i><i class="pin p3"></i><i class="route"></i></div>
+    <div class="wf wf-dash"><i class="kpi"></i><i class="kpi"></i><i class="kpi"></i><i class="bars"></i></div>
+    <div class="wf wf-list"><i class="hero"></i><i class="row"></i><i class="row"></i><i class="row short"></i></div>
+  </div>
+  {spec && <figcaption class="shot-spec">{spec}</figcaption>}
+</figure>
+
+<style>
+  .shot {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px var(--shadow);
+  }
+  .shot-lg { max-width: 52rem; }
+  .shot-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 1.6rem;
+    padding: 0 0.6rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .shot-dots { display: flex; gap: 0.25rem; flex-shrink: 0; }
+  .shot-dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--line-strong); }
+  .shot-url {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--ink-muted);
+  }
+
+  .shot-body {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: color-mix(in srgb, var(--tint) 10%, var(--surface));
+  }
+  .shot-sm .shot-body { aspect-ratio: 16 / 7; }
+  .shot-sm .shot-bar { height: 1.15rem; }
+  .shot-sm .shot-url { font-size: 0.55rem; }
+
+  .wf { position: absolute; inset: 0; display: none; }
+  .shot[data-layout="map"] .wf-map,
+  .shot[data-layout="dash"] .wf-dash,
+  .shot[data-layout="list"] .wf-list { display: block; }
+  .wf i { position: absolute; display: block; }
+
+  /* 地圖：格線街道＋幾根圖釘＋一條路線 */
+  .wf-map {
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--tint) 16%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--tint) 16%, transparent) 1px, transparent 1px);
+    background-size: 14% 18%;
+  }
+  .pin { width: 0.55rem; height: 0.55rem; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--tint); }
+  .p1 { left: 22%; top: 30%; } .p2 { left: 58%; top: 52%; } .p3 { left: 76%; top: 24%; }
+  .route {
+    left: 24%; top: 34%; width: 52%; height: 22%;
+    border-top: 2px dashed var(--tint);
+    border-right: 2px dashed var(--tint);
+    border-radius: 0 40% 0 0;
+    opacity: 0.7;
+  }
+
+  /* 儀表板：三個數字框＋一排長條 */
+  .wf-dash .kpi {
+    top: 10%; width: 26%; height: 22%;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tint) 22%, var(--surface));
+  }
+  .wf-dash .kpi:nth-child(1) { left: 6%; }
+  .wf-dash .kpi:nth-child(2) { left: 37%; }
+  .wf-dash .kpi:nth-child(3) { left: 68%; }
+  .bars {
+    left: 6%; right: 6%; bottom: 10%; height: 48%;
+    background:
+      linear-gradient(to top, var(--tint) 40%, transparent 40%) 0 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 65%, transparent 65%) 15% 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 50%, transparent 50%) 30% 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 85%, transparent 85%) 45% 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 60%, transparent 60%) 60% 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 95%, transparent 95%) 75% 100% / 9% 100% no-repeat,
+      linear-gradient(to top, var(--tint) 72%, transparent 72%) 90% 100% / 9% 100% no-repeat;
+    opacity: 0.55;
+  }
+
+  /* 列表：一塊大圖＋幾行字 */
+  .wf-list .hero {
+    left: 6%; right: 6%; top: 9%; height: 38%;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tint) 30%, var(--surface));
+  }
+  .wf-list .row {
+    left: 6%; width: 80%; height: 7%;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--tint) 18%, var(--surface));
+  }
+  .wf-list .row:nth-child(2) { top: 56%; }
+  .wf-list .row:nth-child(3) { top: 69%; width: 68%; }
+  .wf-list .row.short { top: 82%; width: 42%; }
+
+  .shot-spec {
+    position: absolute;
+    right: 0.45rem;
+    bottom: 0.45rem;
+    max-width: calc(100% - 0.9rem);
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>

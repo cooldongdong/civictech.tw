@@ -1,9 +1,15 @@
 ---
 import { categories } from "../../data/categories";
-import { countByCategory } from "../../lib/projects";
+import { countByCategory, projectsByCategory } from "../../lib/projects";
+import Shot from "../Shot.astro";
 import { suggestEditEnabled } from "../../lib/suggest";
 
-const cards = categories.map((c) => ({ ...c, count: countByCategory(c.slug) }));
+// 每一類挑一個有網站的專案當門面截圖（佔位階段：先挑第一個有網站的）
+const cards = categories.map((c) => {
+  const list = projectsByCategory(c.slug);
+  const face = list.find((p) => p.website) ?? list.find((p) => p.links.length > 0) ?? list[0];
+  return { ...c, count: countByCategory(c.slug), face };
+});
 // 順序是 categories.ts 算好的：問卷勾選率高的在前。首頁只擺前六張，其餘收進下面的清單。
 // 前兩張是大塊。社群自己的工具那張刻意排最後，並且長得不一樣——它本來就不是給第一次來的人看的。
 const community = cards.find((c) => c.slug === "community")!;
@@ -27,9 +33,16 @@ const more = ranked.slice(6);
           class="cat cat-lead rise lg:col-span-6"
           style={`--i:${i};--tint:var(--c-${c.slug})`}
         >
-          <span class="num cat-count">{c.count}</span>
-          <h3 class="cat-name">{c.name}</h3>
-          <p class="cat-blurb">{c.blurb}</p>
+          <div class="cat-lead-text">
+            <span class="num cat-count">{c.count}</span>
+            <h3 class="cat-name">{c.name}</h3>
+            <p class="cat-blurb">{c.blurb}</p>
+          </div>
+          {c.face && (
+            <div class="cat-lead-shot">
+              <Shot url={c.face.website ?? c.face.links[0]?.url} category={c.slug} seed={c.face.slug} spec={`佔位｜${c.face.name}`} />
+            </div>
+          )}
         </a>
       ))}
 
@@ -39,6 +52,7 @@ const more = ranked.slice(6);
           class="cat rise lg:col-span-3"
           style={`--i:${i + 2};--tint:var(--c-${c.slug})`}
         >
+          {c.face && <Shot url={c.face.website ?? c.face.links[0]?.url} category={c.slug} seed={c.face.slug} size="sm" spec={`佔位｜${c.face.name}`} class="cat-shot" />}
           <span class="num cat-count cat-count-sm">{c.count}</span>
           <h3 class="cat-name cat-name-sm">{c.name}</h3>
           <p class="cat-blurb cat-blurb-sm">{c.blurb}</p>
@@ -99,7 +113,17 @@ const more = ranked.slice(6);
   }
   .cat:active { transform: translateY(0) scale(0.995); }
 
-  .cat-lead { padding: 1.9rem 1.8rem 2rem; }
+  .cat-lead { padding: 1.9rem 1.8rem 0; display: flex; flex-direction: column; gap: 1.6rem; }
+  /* 截圖從卡片底部冒出來、被裁掉下半：像產品頁那種「露一角」，不必放整張 */
+  .cat-lead-shot {
+    margin: 0 0 0 12%;
+    height: 11rem;
+    overflow: hidden;
+    transition: transform 0.35s var(--ease-out-expo);
+  }
+  .cat-lead-shot :global(.shot) { border-bottom: none; border-radius: 10px 10px 0 0; }
+  .cat-lead:hover .cat-lead-shot { transform: translateY(-6px); }
+  .cat-shot { margin: -0.6rem -0.6rem 1rem; }
 
   .cat-count {
     display: block;
