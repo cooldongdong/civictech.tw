@@ -73,7 +73,10 @@
   color-scheme: light;
 }
 
-html[data-theme="dark"] {
+/* .band-dark：讓單一區塊（首頁的行動指引）套深色色票，做出一段深色帶。
+   淺色模式下它是頁面裡唯一的一段暗；深色模式下再壓暗一階，才分得出來 */
+html[data-theme="dark"],
+.band-dark {
   --paper: #0e1319;
   --surface: #161d26;
   --surface-2: #1d2631;
@@ -111,6 +114,14 @@ html[data-theme="dark"] {
   --c-community: #adb8bd;
 
   color-scheme: dark;
+}
+html[data-theme="dark"] .band-dark {
+  --paper: #080b10;
+  --surface: #121821;
+}
+.band-dark {
+  background-color: var(--paper);
+  color: var(--ink);
 }
 
 @layer base {
