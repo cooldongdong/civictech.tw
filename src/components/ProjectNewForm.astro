@@ -79,11 +79,15 @@ const fields: { id: string; label: string; type?: string; hint?: string; wide?: 
 
     // 名稱一打完就告訴對方：已經有了的話，該去的是那個專案的「建議修改」
     const nameInput = form.querySelector<HTMLInputElement>("input[name=name]")!;
-    nameInput.addEventListener("input", () => {
+    const checkName = () => {
       const hit = nameInput.value.trim() && sameName(nameInput.value);
       dupHint.hidden = !hit;
       dupHint.innerHTML = hit ? `已經收錄了：<a href="/p/${hit.slug}">${hit.name}</a>。要補資料請到它的頁面按「建議修改」` : "";
-    });
+    };
+    nameInput.addEventListener("input", checkName);
+    // 從搜尋「找不到」過來的會帶 ?name=，先填好
+    const preset = new URLSearchParams(location.search).get("name")?.trim();
+    if (preset && !nameInput.value) { nameInput.value = preset.slice(0, 120); checkName(); }
 
     const collect = () => {
       const out: Record<string, string> = {};

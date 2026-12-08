@@ -72,5 +72,11 @@ const jsonLd = {
         ) : "。"}
       </p>
     )}
+
+    {suggestEditEnabled && (
+      <p class="mt-4 text-sm" style="color:var(--ink-muted)">
+        這一類少了哪個專案？<a href="/p/new" style="color:var(--accent)">推薦一個 →</a>
+      </p>
+    )}
   </div>
 </Base>
