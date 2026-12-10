@@ -76,7 +76,7 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
   function build() {
     const b = host.getBoundingClientRect();
     W = b.width; H = b.height;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     canvas.style.width = W + "px";
@@ -95,7 +95,8 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
       sprites.push(sprite(100 + i, rad, P.colors[Math.floor(r() * P.colors.length)], P));
     }
     const narrow = W < 1024;
-    const n = (P.star ? 110 : 80) * (narrow ? 0.5 : 1);
+    // 適量就好：背景是陪襯，不能搶字（2026-12-10 從 110／80 顆減下來）
+    const n = (P.star ? 60 : 34) * (narrow ? 0.55 : 1);
     const top = 70, bottom = Math.max(top + 80, opts.groundTop() - 30);
     dots = Array.from({ length: Math.round(n) }, (_, i) => {
       // 星星集中在上半部；紙屑均勻一點
@@ -116,7 +117,7 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
     ox += (tx - ox) * 0.05; oy += (ty - oy) * 0.05;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const R = 190;
+    const R = 150;
     for (const p of dots) {
       if (!opts.reduced) {
         // 白天的紙屑會被風往右帶、上下飄；晚上的星星只在原地晃一點
@@ -124,8 +125,8 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
           p.hx += 0.12 + p.d * 0.18;
           if (p.hx > W + 20) p.hx = -20;
         }
-        const homeX = p.hx + ox * 34 * p.d + Math.sin(t * 0.5 + p.ph) * (day ? 6 : 1.5);
-        const homeY = p.hy + oy * 16 * p.d + Math.cos(t * 0.4 + p.ph) * (day ? 8 : 1.5);
+        const homeX = p.hx + ox * 22 * p.d + Math.sin(t * 0.5 + p.ph) * (day ? 6 : 1.5);
+        const homeY = p.hy + oy * 10 * p.d + Math.cos(t * 0.4 + p.ph) * (day ? 8 : 1.5);
         p.vx += (homeX - p.x) * 0.012;
         p.vy += (homeY - p.y) * 0.012;
         if (inside) {
@@ -133,9 +134,9 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
           if (dist < R) {
             const f = 1 - dist / R;
             // 往游標拉，但停在一圈之外，再加一點繞圈，聚成一團轉的星星而不是塌成一點
-            const pull = (dist - 34) / dist * 0.05 * f;
-            p.vx += dx * pull - (dy / dist) * 0.35 * f;
-            p.vy += dy * pull + (dx / dist) * 0.35 * f;
+            const pull = (dist - 40) / dist * 0.03 * f;
+            p.vx += dx * pull - (dy / dist) * 0.2 * f;
+            p.vy += dy * pull + (dx / dist) * 0.2 * f;
           }
         }
         p.vx *= 0.88; p.vy *= 0.88;
@@ -145,8 +146,8 @@ export function mountSky(canvas: HTMLCanvasElement, host: HTMLElement, opts: { d
       const near = inside ? Math.max(0, 1 - Math.hypot(mx - p.x, my - p.y) / R) : 0;
       const tw = opts.reduced ? 1 : 1 + 0.22 * Math.sin(step * 1.7 + p.ph * 3);
       const sp = sprites[p.s];
-      const k = tw * (1 + near * 0.6);
-      ctx.globalAlpha = Math.min(1, (day ? 0.8 + p.d * 0.2 : 0.55 + p.d * 0.4) + near * 0.4) * (behindText(p.x, p.y) ? 0.22 : 1);
+      const k = tw * (1 + near * 0.35);
+      ctx.globalAlpha = Math.min(0.9, (day ? 0.5 + p.d * 0.25 : 0.4 + p.d * 0.35) + near * 0.3) * (behindText(p.x, p.y) ? 0.22 : 1);
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
