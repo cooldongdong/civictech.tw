@@ -271,3 +271,68 @@ html[data-theme="dark"] {
   text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
+
+/* ── 撕紙 ──
+   首頁開頭的森林、議題卡、按鈕，跟介紹影片是同一套紙（色票從影片搬來）。
+   淺色是白天的牛皮紙，深色是晚上：底換成夜空、太陽換成月亮，色紙換成深色模式的議題色。 */
+.paper-world {
+  --pw-bg: #e8dfcc;
+  --pw-bg-2: #ded2b8;
+  --pw-core: #fffcf3;
+  --pw-ink: #2b2118;
+  --pw-ink-2: #5a4a3c;
+  --pw-sun: #e9a23b;
+  --pw-amber: #e9a23b;
+  --pw-ground: #a4b576;
+  --pw-ground-2: #8ea163;
+  --pw-on-card: #fffcf3;
+  --pw-shadow: rgb(43 33 24 / 0.32);
+  background-color: var(--pw-bg);
+  color: var(--pw-ink);
+}
+html[data-theme="dark"] .paper-world {
+  --pw-bg: #1c232c;
+  --pw-bg-2: #232b35;
+  --pw-core: #f3e8d2;
+  --pw-ink: #f3e8d2;
+  --pw-ink-2: #c9bfae;
+  --pw-sun: #efe3c4;
+  --pw-amber: #e2a04a;
+  --pw-ground: #4f6340;
+  --pw-ground-2: #435636;
+  --pw-on-card: #1c1712;
+  --pw-shadow: rgb(0 0 0 / 0.55);
+}
+
+@layer components {
+  .torn {
+    position: relative;
+    isolation: isolate;
+    /* 沒有 JS、或還沒算好毛邊之前，是一塊平的紙 */
+    background: var(--torn-fill, var(--pw-core));
+  }
+  .torn.torn-ready { background: transparent; }
+  .torn-bg {
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    pointer-events: none;
+    filter: drop-shadow(2px 3px 0.5px var(--pw-shadow, rgb(0 0 0 / 0.3)));
+    transition: filter 0.2s;
+  }
+  .torn-core, .torn-face {
+    position: absolute;
+    inset: 0;
+  }
+  .torn-core { background: var(--torn-core, var(--pw-core, #fffcf3)); transform: translate(-1.5px, -1.5px); }
+  .torn-face { background: var(--torn-fill, var(--pw-core, #fffcf3)); }
+  /* 紙的纖維：很淡的雜訊疊在色紙上 */
+  .torn-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .18 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
+    opacity: 0.16;
+    mix-blend-mode: multiply;
+  }
+}
