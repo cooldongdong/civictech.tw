@@ -25,21 +25,21 @@ const pool = featurePool.map((p) => ({
 const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
 ---
 
-<aside class="featured" aria-label="隨機推薦的專案">
+<aside class="featured ph-bubble torn" data-seed="11" data-boil="off" aria-label="隨機推薦的專案">
   <div class="featured-head">
     <span>隨機挑一個</span>
     <span class="num" id="featured-progress" aria-live="polite">{pool.length} 個可看</span>
   </div>
 
   <a class="featured-body" id="featured-link" href={`/p/${first.slug}`}>
-    <span class="featured-cat" id="featured-cat" data-cat={first.categorySlug}>{first.category}</span>
+    <span class="featured-cat torn" id="featured-cat" data-seed="4" data-boil="off" data-cat={first.categorySlug} style={`--torn-fill:var(--c-${first.categorySlug})`}><span id="featured-cat-label">{first.category}</span></span>
     <h2 class="featured-name" id="featured-name">{first.name}</h2>
     <p class="featured-intro" id="featured-intro">{first.intro}</p>
   </a>
 
   <div class="featured-foot">
-    <button type="button" id="featured-shuffle" class="featured-shuffle">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" id="featured-shuffle" class="featured-shuffle torn" data-seed="21">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" />
         <polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /><line x1="4" y1="4" x2="9" y2="9" />
       </svg>
@@ -48,21 +48,24 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     <a href="/#categories" class="featured-all">或照議題找 →</a>
   </div>
 
+  <span class="ph-dot ph-dot-1" aria-hidden="true"></span>
+  <span class="ph-dot ph-dot-2" aria-hidden="true"></span>
+
   <script type="application/json" id="featured-pool" set:html={JSON.stringify(pool)} />
 </aside>
 
 <style>
-  /* 疊在 hero 的粒子場上，所以底是半透明的卡片色；hero 跟著主題走，這裡也只吃色票 */
+  /* 松鼠頭上的想法泡泡（影片裡松鼠想種樹的那一張）。紙永遠是亮的，所以字色寫死成墨色，不跟主題走 */
   .featured {
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--surface) 72%, transparent);
-    backdrop-filter: blur(10px);
-    border-radius: 14px;
-    padding: 1.15rem 1.25rem 1rem;
+    --torn-fill: var(--pw-core);
+    position: relative;
+    padding: 1.35rem 1.5rem 1.2rem;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 0.85rem;
     min-width: 0;
+    color: #2b2118;
+    rotate: -1.2deg;
   }
   .featured-head {
     display: flex;
@@ -70,7 +73,7 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     justify-content: space-between;
     gap: 1rem;
     font-size: 0.78rem;
-    color: var(--ink-muted);
+    color: #6b5a4a;
   }
   .featured-body {
     display: block;
@@ -79,30 +82,32 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
   }
   .featured-cat {
     display: inline-block;
-    font-size: 0.72rem;
-    color: var(--ink-2);
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    padding: 0.15rem 0.6rem;
-    margin-bottom: 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--pw-on-card);
+    padding: 0.2rem 0.65rem 0.25rem;
+    margin-bottom: 0.75rem;
+    rotate: 1.5deg;
   }
   .featured-name {
-    font-size: 1.28rem;
-    font-weight: 600;
-    color: var(--ink);
+    font-size: clamp(1.3rem, 1.1rem + 0.7vw, 1.65rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #2b2118;
     margin: 0 0 0.45rem;
-    line-height: 1.35;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
   .featured-body:hover .featured-name {
     text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
   }
   .featured-intro {
     margin: 0;
-    font-size: 0.88rem;
-    line-height: 1.7;
-    color: var(--ink-2);
+    font-size: 0.9rem;
+    line-height: 1.75;
+    color: #4d3f33;
     /* 簡介裡常有一長串網址，沒有斷點會把卡片撐破 */
     overflow-wrap: anywhere;
   }
@@ -111,47 +116,71 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    border-top: 1px solid var(--line);
-    padding-top: 0.8rem;
+    padding-top: 0.2rem;
   }
   .featured-shuffle {
+    --torn-fill: #2b2118;
+    --torn-core: #fffcf3;
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    background: transparent;
+    gap: 0.45rem;
     border: none;
-    color: var(--ink-2);
-    font-size: 0.82rem;
+    color: #fffcf3;
+    font-size: 0.86rem;
+    font-weight: 600;
     cursor: pointer;
-    padding: 0.2rem 0;
+    padding: 0.5rem 0.95rem 0.55rem;
+    transition: transform 0.25s steps(2, end);
   }
-  .featured-shuffle:hover { color: var(--ink); }
-  .featured-shuffle:active { transform: scale(0.97); }
+  .featured-shuffle:hover { transform: translateY(-2px) rotate(-1.5deg); }
+  .featured-shuffle:active { transform: translateY(1px); }
   .featured-all {
-    font-size: 0.8rem;
-    color: var(--accent);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #0d5f74;
     text-decoration: none;
   }
   .featured-all:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  .swap { animation: swap 0.35s var(--ease-out-expo); }
+  /* 泡泡往松鼠頭的方向掉兩顆小圓 */
+  .ph-dot {
+    position: absolute;
+    border-radius: 47% 53% 44% 56% / 52% 45% 55% 48%;
+    background: var(--pw-core);
+    box-shadow: 2px 3px 0.5px var(--pw-shadow);
+  }
+  .ph-dot-1 { width: 24px; height: 21px; right: -6px; bottom: -30px; }
+  .ph-dot-2 { width: 13px; height: 12px; right: -28px; bottom: -52px; }
+  @media (max-width: 1023px) {
+    .ph-dot-1 { right: auto; left: 132px; bottom: -28px; }
+    .ph-dot-2 { right: auto; left: 118px; bottom: -48px; }
+  }
+
+  /* 換一個：像定格動畫那樣，一格一格把新的紙貼上來 */
+  .swap { animation: swap 0.5s steps(4, end); }
   @keyframes swap {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; transform: translateY(8px) rotate(-2deg) scale(0.94); }
     to { opacity: 1; transform: none; }
   }
+  .featured.thinking .featured-body { opacity: 0.35; transition: opacity 0.12s steps(1); }
   @media (prefers-reduced-motion: reduce) {
     .swap { animation: none; }
+    .featured-shuffle { transition: none; }
   }
 </style>
 
 <script>
+  import { retear } from "../../scripts/paper/tear";
   // 「隨機獎勵陷阱」搬不過來——拉霸靠三秒一次的回饋，讀一個專案要三十秒，
   // 那不是多巴胺是作業。所以這裡做的是收集感：記住看過哪些、優先給沒看過的、
   // 把「你已看過 N / M」寫出來。順帶會產生一個有用的數字：哪些專案從來沒被抽到過。
   const KEY = "civictech.seen.v1";
   const el = {
+    box: document.querySelector(".featured") as HTMLElement | null,
     link: document.getElementById("featured-link") as HTMLAnchorElement | null,
     cat: document.getElementById("featured-cat"),
+    // 字放在裡面那一層：直接改 featured-cat 的 textContent 會把撕紙底一起洗掉
+    catLabel: document.getElementById("featured-cat-label"),
     name: document.getElementById("featured-name"),
     intro: document.getElementById("featured-intro"),
     progress: document.getElementById("featured-progress"),
@@ -161,6 +190,8 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
 
   type Item = { slug: string; name: string; intro: string; category: string; categorySlug: string };
   const pool: Item[] = el.pool ? JSON.parse(el.pool.textContent || "[]") : [];
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let draws = 0;
 
   function readSeen(): string[] {
     try {
@@ -178,20 +209,26 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
     }
   }
 
-  function render(item: Item, seenCount: number) {
-    if (!el.link || !el.cat || !el.name || !el.intro || !el.progress) return;
+  function render(item: Item, seenCount: number, animate: boolean) {
+    if (!el.link || !el.cat || !el.catLabel || !el.name || !el.intro || !el.progress) return;
     el.link.href = `/p/${item.slug}`;
-    el.cat.textContent = item.category;
+    el.catLabel.textContent = item.category;
     el.cat.setAttribute("data-cat", item.categorySlug);
+    el.cat.style.setProperty("--torn-fill", `var(--c-${item.categorySlug})`);
     el.name.textContent = item.name;
     el.intro.textContent = item.intro;
     el.progress.textContent = seenCount > 0 ? `你已看過 ${seenCount} / ${pool.length}` : `${pool.length} 個可看`;
+    // 文字換了，紙的大小跟著變；分類標籤重撕一張（mountTorn 掛上去之後才有 _torn，之前呼叫是空操作）
+    draws++;
+    retear(el.cat, 4 + draws);
+    if (!animate) return;
+    el.box?.classList.remove("thinking");
     el.link.classList.remove("swap");
     void el.link.offsetWidth;
     el.link.classList.add("swap");
   }
 
-  function pick(markSeen: boolean) {
+  function pick(markSeen: boolean, animate: boolean) {
     if (pool.length === 0) return;
     const seen = readSeen();
     const unseen = pool.filter((p) => !seen.includes(p.slug));
@@ -201,10 +238,16 @@ const first = pool.find((p) => p.categorySlug !== "community") ?? pool[0];
       seen.push(item.slug);
       writeSeen(seen);
     }
-    render(item, readSeen().length);
+    render(item, readSeen().length, animate);
   }
 
-  // 進站先抽一個（覆蓋掉伺服器端那張靜態卡），之後每按一次換一個
-  pick(true);
-  el.shuffle?.addEventListener("click", () => pick(true));
+  // 進站先抽一個（覆蓋掉伺服器端那張靜態卡），之後每按一次換一個。
+  // 按下去先讓松鼠想一下（首頁的松鼠聽 featured:pick 這個事件），落地時才貼上新的那張
+  pick(true, false);
+  el.shuffle?.addEventListener("click", () => {
+    document.dispatchEvent(new CustomEvent("featured:pick"));
+    if (reduced) return pick(true, false);
+    el.box?.classList.add("thinking");
+    window.setTimeout(() => pick(true, true), 380);
+  });
 </script>
