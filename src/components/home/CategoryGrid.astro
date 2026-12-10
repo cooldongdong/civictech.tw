@@ -6,26 +6,26 @@ import { suggestEditEnabled } from "../../lib/suggest";
 const cards = categories.map((c) => ({ ...c, count: countByCategory(c.slug) }));
 // 順序是 categories.ts 算好的：問卷勾選率高的在前。首頁只擺前六張，其餘收進下面的清單。
 // 前兩張是大塊。社群自己的工具那張刻意排最後，並且長得不一樣——它本來就不是給第一次來的人看的。
+// 2026-12-10 換成撕紙：每一類是一張自己顏色的色紙，用紙膠帶貼在牛皮紙上（跟第一屏的森林、介紹影片同一套紙）。
+// 每張歪的角度是固定的，不隨機——重新整理時版面不該跳。
 const community = cards.find((c) => c.slug === "community")!;
 const ranked = cards.filter((c) => c.slug !== "community");
 const [lead, second, ...others] = ranked.slice(0, 6);
 const more = ranked.slice(6);
+const tilt = [-1.1, 0.9, 0.7, -0.8, 1.1, -0.6];
 ---
 
-<section id="categories" class="py-16 sm:py-20 lg:py-24">
+<section id="categories" class="paper-world cats">
   <div class="wrap">
-    <div class="mb-10 flex flex-wrap items-end justify-between gap-4">
-      <h2 class="m-0 max-w-[18ch] text-[1.7rem] font-semibold sm:text-[2.1rem]" style="color:var(--ink)">
-        你關心的是哪一件事？
-      </h2>
-    </div>
+    <h2 class="cats-title">你關心的是哪一件事？</h2>
 
-    <div class="grid gap-3 lg:grid-cols-12">
+    <div class="grid gap-x-6 gap-y-8 lg:grid-cols-12">
       {[lead, second].map((c, i) => (
         <a
           href={`/c/${c.slug}`}
-          class="cat cat-lead rise lg:col-span-6"
-          style={`--i:${i};--tint:var(--c-${c.slug})`}
+          class="cat cat-lead torn rise lg:col-span-6"
+          data-seed={50 + i}
+          style={`--i:${i};--torn-fill:var(--c-${c.slug});--tilt:${tilt[i]}deg`}
         >
           <span class="num cat-count">{c.count}</span>
           <h3 class="cat-name">{c.name}</h3>
@@ -36,8 +36,9 @@ const more = ranked.slice(6);
       {others.map((c, i) => (
         <a
           href={`/c/${c.slug}`}
-          class="cat rise lg:col-span-3"
-          style={`--i:${i + 2};--tint:var(--c-${c.slug})`}
+          class="cat torn rise sm:col-span-1 lg:col-span-3"
+          data-seed={60 + i}
+          style={`--i:${i + 2};--torn-fill:var(--c-${c.slug});--tilt:${tilt[i + 2]}deg`}
         >
           <span class="num cat-count cat-count-sm">{c.count}</span>
           <h3 class="cat-name cat-name-sm">{c.name}</h3>
@@ -48,20 +49,23 @@ const more = ranked.slice(6);
       <div class="more rise lg:col-span-12" style="--i:6">
         <h3 class="more-title">其他 {more.length} 類</h3>
         <ul class="more-list">
-          {more.map((c) => (
+          {more.map((c, i) => (
             <li>
-              <a href={`/c/${c.slug}`} class="more-link" style={`--tint:var(--c-${c.slug})`}>
+              <a
+                href={`/c/${c.slug}`}
+                class="more-link torn"
+                data-seed={70 + i}
+                style={`--torn-fill:var(--c-${c.slug});--tilt:${[-1.4, 1, -0.5, 1.3, -1, 0.6][i % 6]}deg`}
+              >
                 <span class="more-name">{c.name}</span>
-                <span class="more-meta">
-                  <span class="num">{c.count}</span> 個專案
-                </span>
+                <span class="num more-n">{c.count}</span>
               </a>
             </li>
           ))}
         </ul>
       </div>
 
-      <a href={`/c/${community.slug}`} class="cat cat-aside rise lg:col-span-12" style="--i:7;--tint:var(--c-community)">
+      <a href={`/c/${community.slug}`} class="cat cat-aside torn rise lg:col-span-12" data-seed="90" style="--i:7;--tilt:-0.3deg">
         <div>
           <h3 class="cat-name cat-name-sm">{community.name}</h3>
           <p class="cat-blurb cat-blurb-sm">{community.blurb}</p>
@@ -71,116 +75,160 @@ const more = ranked.slice(6);
     </div>
 
     {suggestEditEnabled && (
-      <p class="mt-6 text-sm" style="color:var(--ink-muted)">
-        <a href="/p/new" class="text-link">推薦一個還沒收錄的專案 →</a>
+      <p class="cats-suggest">
+        <a href="/p/new">推薦一個還沒收錄的專案 →</a>
       </p>
     )}
   </div>
+  <div class="cats-tear torn" data-seed="99" data-boil="off" data-amp="6" data-edges="t" aria-hidden="true"></div>
 </section>
 
 <style>
+  .cats {
+    position: relative;
+    padding: 3.5rem 0 7rem;
+    overflow-x: clip;
+  }
+  .cats-title {
+    margin: 0 0 2.6rem;
+    font-size: clamp(2rem, 1.3rem + 2.4vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--pw-ink);
+  }
+
+  /* 一張色紙。字色在淺色模式是奶油色、深色模式是墨色（議題色本身在深色模式會變淺） */
   .cat {
     display: block;
     position: relative;
-    overflow: hidden;
-    padding: 1.4rem 1.4rem 1.5rem;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    /* 分類色只放在數字與 hover 邊框。原本頂端還疊一層 7% 的分類色漸層，
-       暖色相的類（錢、法、災害）在冷白卡上會變成髒髒的米色、粉色，每張卡色偏不同像色差 */
-    background: var(--surface);
+    padding: 1.5rem 1.5rem 1.6rem;
+    color: var(--pw-on-card);
     text-decoration: none;
-    color: inherit;
-    transition: border-color 0.25s ease, transform 0.25s var(--ease-out-expo);
+    rotate: var(--tilt, 0deg);
+    transition: rotate 0.25s steps(2, end), translate 0.25s steps(2, end);
   }
-  .cat:hover {
-    border-color: color-mix(in srgb, var(--tint) 55%, var(--line));
-    transform: translateY(-2px);
+  .cat:hover, .cat:focus-visible {
+    rotate: 0deg;
+    translate: 0 -6px;
   }
-  .cat:active { transform: translateY(0) scale(0.995); }
+  .cat:hover :global(.torn-bg) { filter: drop-shadow(5px 9px 2px var(--pw-shadow)); }
+  .cat:active { translate: 0 -2px; }
+  /* 紙膠帶：半透明、兩端是撕的 */
+  .cat::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: -11px;
+    left: calc(50% - 42px);
+    width: 84px;
+    height: 24px;
+    background: rgb(243 232 210 / 0.72);
+    clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 2%, 100% 0, 96% 20%, 100% 38%, 95% 58%, 100% 78%, 96% 100%, 4% 100%, 0 82%, 5% 62%, 0 42%, 4% 24%);
+    rotate: calc(var(--tilt, 0deg) * -3);
+    pointer-events: none;
+  }
+  :global(html[data-theme="dark"]) .cat::before { background: rgb(214 204 184 / 0.5); }
 
-  .cat-lead { padding: 1.9rem 1.8rem 2rem; }
-
+  .cat-lead { padding: 2.1rem 2rem 2.2rem; min-height: 16rem; }
   .cat-count {
     display: block;
-    font-size: 2.6rem;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--tint);
-    margin-bottom: 0.7rem;
+    font-size: clamp(3.4rem, 2.6rem + 2.6vw, 5rem);
+    font-weight: 700;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    margin-bottom: 0.9rem;
   }
-  .cat-count-sm { font-size: 1.7rem; margin-bottom: 0.5rem; }
-
+  .cat-count-sm { font-size: 2.4rem; margin-bottom: 0.6rem; }
   .cat-name {
     margin: 0 0 0.5rem;
-    font-size: 1.32rem;
-    font-weight: 600;
-    color: var(--ink);
+    font-size: clamp(1.35rem, 1.2rem + 0.5vw, 1.65rem);
+    font-weight: 800;
+    line-height: 1.35;
   }
-  .cat-name-sm { font-size: 1.05rem; }
-
+  .cat-name-sm { font-size: 1.12rem; }
   .cat-blurb {
     margin: 0;
-    font-size: 0.92rem;
-    line-height: 1.75;
-    color: var(--ink-muted);
-    max-width: 44ch;
-  }
-  .cat-blurb-sm { font-size: 0.85rem; line-height: 1.7; }
-
-  .more {
-    padding: 1.2rem 1.4rem 1.3rem;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-  }
-  .more-title {
-    margin: 0 0 0.6rem;
     font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--ink);
+    line-height: 1.75;
+    max-width: 44ch;
+    opacity: 0.9;
+  }
+  .cat-blurb-sm { font-size: 0.86rem; line-height: 1.7; }
+
+  /* 其他的類：一張一張小紙籤 */
+  .more { padding-top: 0.6rem; }
+  .more-title {
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--pw-ink);
   }
   .more-list {
-    display: grid;
-    gap: 0 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem 0.8rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  @media (min-width: 640px) { .more-list { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 1024px) { .more-list { grid-template-columns: repeat(3, 1fr); } }
   .more-link {
-    display: flex;
+    display: inline-flex;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.6rem 0 0.6rem 0.75rem;
-    border-bottom: 1px solid var(--line);
-    border-left: 3px solid var(--tint);
+    gap: 0.6rem;
+    padding: 0.55rem 0.9rem 0.6rem;
+    color: var(--pw-on-card);
     text-decoration: none;
-    color: var(--ink);
-    transition: background-color 0.2s ease;
+    rotate: var(--tilt, 0deg);
+    transition: rotate 0.25s steps(2, end), translate 0.25s steps(2, end);
   }
-  .more-link:hover { background: color-mix(in srgb, var(--tint) 8%, transparent); }
-  .more-name { font-size: 0.92rem; }
-  .more-meta {
-    flex-shrink: 0;
-    padding-right: 0.5rem;
-    font-size: 0.78rem;
-    color: var(--ink-muted);
-  }
+  .more-link:hover, .more-link:focus-visible { rotate: 0deg; translate: 0 -4px; }
+  .more-name { font-size: 0.95rem; font-weight: 600; }
+  .more-n { font-size: 0.85rem; opacity: 0.85; }
 
-  /* 最後一張橫的：形狀上就跟上面的卡片不同，讓「這一袋不是給你的」看得出來 */
+  /* 社群自己的工具：不是色紙，是一張比較深的牛皮紙，看得出「這一袋不是給你的」 */
   .cat-aside {
+    --torn-fill: var(--pw-bg-2);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1.5rem;
-    background: var(--surface-2);
+    color: var(--pw-ink);
   }
+  .cat-aside::before { display: none; }
   .cat-aside .cat-count { margin-bottom: 0; }
 
+  .cats-suggest { margin: 2.2rem 0 0; font-size: 0.92rem; }
+  .cats-suggest a { color: var(--pw-ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .cats-suggest a:hover { color: var(--pw-ink); }
+
+  /* 底部撕開，露出下面網站本來的紙 */
+  .cats-tear {
+    --torn-fill: var(--paper);
+    --torn-core: var(--pw-core);
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 34px;
+  }
+  .cats-tear :global(.torn-bg) { inset: 0; filter: drop-shadow(0 -2px 1px var(--pw-shadow)); }
+  .cats-tear :global(.torn-face::after) { display: none; }
+  .cats-tear :global(.torn-core) { transform: translateY(-1.5px); }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .cats .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cat-lead, .more, .cat-aside { grid-column: 1 / -1; }
+  }
   @media (max-width: 640px) {
-    .cat-aside { flex-direction: row; align-items: flex-start; }
+    .cat-aside { align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cat, .more-link { transition: none; }
   }
 </style>
+
+<script>
+  import { mountTorn } from "../../scripts/paper/tear";
+  mountTorn();
+</script>
