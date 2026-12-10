@@ -121,7 +121,6 @@ export const overrides: Record<string, CategorySlug> = {
 
   // ── 生態、水環境、土地使用 ──
   認識植物網站: "ecology",
-  面海松: "water", // 原本歸 17，是面向海洋的黑客松
   賽豬公上太空: "landuse", // 勉強：衛星影像
   "台灣 AEC（建築 · 工程 · 營造）開源知識庫": "landuse", // 勉強：建築執照與營造
   國土利用監測: "landuse",
