@@ -18,14 +18,15 @@ const statTags = [
 
 <section id="hero" class="paper-world ph" data-hero>
   <svg id="ph-defs" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
+  <canvas id="ph-sky" class="ph-sky" aria-hidden="true"></canvas>
   <svg id="ph-scene" class="ph-scene" aria-hidden="true" preserveAspectRatio="xMidYMax slice"></svg>
 
   <div class="wrap ph-grid">
     <div class="ph-copy">
-      <h1 class="ph-title">
+      <h1 class="ph-title" data-sky-quiet>
         想改變的事，<br /><span class="ph-mark torn" data-seed="5" data-boil="off">已經有人在做</span>
       </h1>
-      <p class="ph-lede">
+      <p class="ph-lede" data-sky-quiet>
         台灣公民科技專案的目錄。照你關心的議題分，挑一個，去用它，或去找做它的人。
       </p>
       <div class="ph-actions">
@@ -87,6 +88,13 @@ const statTags = [
     display: flex;
     flex-direction: column;
     min-height: clamp(700px, 100svh, 940px);
+  }
+  /* 天空的粒子畫在森林後面：樹會擋住飄到樹後的星星 */
+  .ph-sky {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
   }
   .ph-scene {
     position: absolute;
@@ -277,6 +285,7 @@ const statTags = [
   import { C, init, mk, g, piece, blob, rough, pine, mushroom, squirrel, cone, stop } from "../../scripts/paper/kit.js";
   import { rng } from "../../scripts/paper/lib.js";
   import { mountTorn } from "../../scripts/paper/tear";
+  import { mountSky } from "../../scripts/paper/sky";
 
   // ── 森林 ──
   // 零件全部來自影片（scripts/paper/kit.js）：撕紙的毛邊、白紙芯、陰影是 SVG 濾鏡做的，
@@ -292,9 +301,10 @@ const statTags = [
   const DAY = { sun: "#E9A23B", far: "#93AA8C", pine: "#6F9170", pine2: "#557A58", trunk: "#6E5240", ground: "#A4B576", ground2: "#8EA163", lip: "#E8DFCC", core: "#FFFCF3", fiber: 0.2 };
   const NIGHT = { sun: "#EFE3C4", far: "#2E4038", pine: "#3B5544", pine2: "#2F4738", trunk: "#3E3128", ground: "#4F6340", ground2: "#435636", lip: "#1C232C", core: "#BDB4A2", fiber: 0.1 };
 
-  type Layer = { el: SVGGElement; d: number };
-  let layers: Layer[] = [];
   let lastW = 0, lastH = 0;
+  const groundTop = () => (hero ? hero.offsetHeight - (parseFloat(getComputedStyle(hero).getPropertyValue("--ground")) || 150) : 600);
+  const skyCanvas = document.getElementById("ph-sky") as HTMLCanvasElement | null;
+  const sky = skyCanvas && hero ? mountSky(skyCanvas, hero, { dark: isDark, groundTop, reduced }) : null;
 
   function build() {
     if (!hero || !scene) return;
@@ -309,15 +319,14 @@ const statTags = [
     scene.replaceChildren();
     scene.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
-    const sky = g(scene), far = g(scene), mid = g(scene), front = g(scene);
-    layers = [{ el: sky, d: 0.25 }, { el: far, d: 0.5 }, { el: mid, d: 1 }];
+    const sun = g(scene), far = g(scene), mid = g(scene), front = g(scene);
 
     // 太陽（月亮）：放在右上角，泡泡的後面
     const narrow = W < 1024;
     // 窄螢幕的字佔滿整寬，太陽改躲到按鈕旁邊的空位，一半露在畫面外
     const act = hero.querySelector(".ph-actions")?.getBoundingClientRect();
     const sunY = narrow && act ? act.bottom - hero.getBoundingClientRect().top - 30 : 165;
-    piece(sky, blob(narrow ? W - 22 : W * 0.86, sunY, narrow ? 40 : 54, narrow ? 40 : 54, 5, 0.05), P.sun);
+    piece(sun, blob(narrow ? W - 22 : W * 0.86, sunY, narrow ? 40 : 54, narrow ? 40 : 54, 5, 0.05), P.sun);
 
     // 遠景一排松樹，間距、大小都亂一點
     for (let x = -30, i = 0; x < W + 60; i++) {
@@ -344,6 +353,7 @@ const statTags = [
     piece(front, rough([[-40, H - 12], [W * 0.4, H - 6], [W + 40, H - 14], [W + 40, H + 60], [-40, H + 60]], 88, 4), P.lip);
 
     mk("rect", { width: W, height: H, filter: "url(#fiber)", opacity: P.fiber, "pointer-events": "none" }, scene);
+    sky?.build();
   }
 
   // ── 松鼠 ──
@@ -355,7 +365,7 @@ const statTags = [
 
   let t = 0;
   let hopAt = -9;
-  let px = 0, py = 0; // 游標相對畫面中心，-1～1
+  let py = 0; // 游標相對畫面中心，-1～1（松鼠的頭跟著上下轉）
   let near = false; // 游標在松鼠身上
   let running = false;
   let timer = 0;
@@ -383,10 +393,6 @@ const statTags = [
         mark,
       });
     }
-    // 視差：一層一層錯開，也是一秒八格，跟影片的運鏡一樣是「一格一格」的
-    for (const l of layers) {
-      l.el.setAttribute("transform", `translate(${(-px * 14 * l.d).toFixed(1)},${(-py * 6 * l.d).toFixed(1)})`);
-    }
   }
 
   function play(on: boolean) {
@@ -408,14 +414,13 @@ const statTags = [
     document.addEventListener("themechange", () => { lastW = 0; build(); frame(); });
 
     if (!reduced) {
-      new IntersectionObserver(([e]) => play(e.isIntersecting), { threshold: 0 }).observe(hero);
+      new IntersectionObserver(([e]) => { play(e.isIntersecting); sky?.play(e.isIntersecting); }, { threshold: 0 }).observe(hero);
       if (window.matchMedia("(pointer: fine)").matches) {
         hero.addEventListener("pointermove", (e) => {
           const b = hero.getBoundingClientRect();
-          px = ((e.clientX - b.left) / b.width) * 2 - 1;
           py = ((e.clientY - b.top) / b.height) * 2 - 1;
         }, { passive: true });
-        hero.addEventListener("pointerleave", () => { px = 0; py = 0; });
+        hero.addEventListener("pointerleave", () => { py = 0; });
       }
     }
   }
