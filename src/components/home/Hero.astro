@@ -20,6 +20,7 @@ const statTags = [
   <svg id="ph-defs" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
   <canvas id="ph-sky" class="ph-sky" aria-hidden="true"></canvas>
   <svg id="ph-scene" class="ph-scene" aria-hidden="true" preserveAspectRatio="xMidYMax slice"></svg>
+  <canvas id="ph-forest" class="ph-scene" aria-hidden="true" hidden></canvas>
 
   <div class="wrap ph-grid">
     <div class="ph-copy">
@@ -95,6 +96,7 @@ const statTags = [
     inset: 0;
     z-index: -2;
     pointer-events: none;
+    will-change: transform;
   }
   .ph-scene {
     position: absolute;
@@ -187,7 +189,8 @@ const statTags = [
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
-  .ph-sq svg { display: block; width: 100%; height: auto; overflow: visible; }
+  /* 松鼠一秒換八格毛邊，讓它自己一層，重畫時不會拖著整個畫面一起算 */
+  .ph-sq svg { display: block; width: 100%; height: auto; overflow: visible; will-change: transform; }
   .ph-sq:focus-visible { outline: 2px dashed var(--pw-ink); outline-offset: 4px; border-radius: 12px; }
 
   /* 地上的三張名牌 */
@@ -217,6 +220,17 @@ const statTags = [
   .ph-stat-gap { --torn-fill: var(--pw-amber); }
   .ph-stat-n { font-size: 1.35rem; font-weight: 700; line-height: 1; }
   .ph-stat-l { font-size: 0.8rem; color: #4d3f33; }
+
+  /* 導覽列：首頁是牛皮紙，原本「目前這頁」的藍色膠囊底放在紙上很突兀。
+     改成字用墨色、底下貼一條琥珀色的紙條，跟「已經有人在做」那條同色 */
+  :global(html:has(#hero.ph) [data-nav-link][aria-current="page"]) {
+    background: linear-gradient(#e9a23b, #e9a23b) no-repeat 50% calc(100% - 1px) / calc(100% - 1.3rem) 3px !important;
+    color: var(--ink) !important;
+    font-weight: 600;
+  }
+  :global(html:has(#hero.ph) [data-nav-link]:hover) {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
 
   @media (max-width: 1023px) {
     .ph { --ground: 190px; min-height: 0; }
@@ -317,6 +331,7 @@ const statTags = [
     const gy = H - G; // 地面的上緣
     const r = rng(7);
     scene.replaceChildren();
+    scene.style.visibility = "";
     scene.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
     const sun = g(scene), far = g(scene), mid = g(scene), front = g(scene);
@@ -354,6 +369,42 @@ const statTags = [
 
     mk("rect", { width: W, height: H, filter: "url(#fiber)", opacity: P.fiber, "pointer-events": "none" }, scene);
     sky?.build();
+    bake(W, H);
+  }
+
+  // 撕紙濾鏡（亂流＋位移＋模糊）算一次很貴。森林不會動，所以畫好之後烤成一張點陣圖，
+  // 之後天空的粒子每一格重畫時，瀏覽器不必連森林的濾鏡一起重算（2026-12-10 量到這是整頁卡頓的主因）。
+  // 烤好之前先顯示原本的 SVG，烤好再換掉。
+  const forest = document.getElementById("ph-forest") as HTMLCanvasElement | null;
+  let bakeId = 0;
+  async function bake(W: number, H: number) {
+    if (!scene || !defs || !forest) return;
+    const id = ++bakeId;
+    const clone = scene.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(W));
+    clone.setAttribute("height", String(H));
+    clone.removeAttribute("class");
+    clone.insertAdjacentHTML("afterbegin", defs.innerHTML);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (id !== bakeId) return; // 中途又改了大小，用新的那次
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      forest.width = Math.round(W * dpr);
+      forest.height = Math.round(H * dpr);
+      forest.style.width = W + "px";
+      forest.style.height = H + "px";
+      forest.getContext("2d")!.drawImage(img, 0, 0, forest.width, forest.height);
+      forest.hidden = false;
+      scene.style.visibility = "hidden";
+    } catch {
+      // 烤不出來（舊瀏覽器）就繼續用 SVG，只是比較耗電
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   // ── 松鼠 ──
