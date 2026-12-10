@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-08T06:13:47.237Z",
+  "syncedAt": "2026-12-10T12:52:25.346Z",
   "repos": {
     "aga3134/commutag": {
       "fullName": "aga3134/CommuTag",
@@ -11,7 +11,7 @@
       "fullName": "AIObjectives/tttc-light-js",
       "pushedAt": "2026-12-08T01:17:32Z",
       "archived": false,
-      "stars": 70
+      "stars": 71
     },
     "aki-1201/trafficassignmentmodel-taipei": {
       "fullName": "aKi-1201/TrafficAssignmentModel-Taipei",
@@ -21,7 +21,7 @@
     },
     "begin0808/course_scheduling_system": {
       "fullName": "begin0808/Course_Scheduling_System",
-      "pushedAt": "2026-12-08T00:51:47Z",
+      "pushedAt": "2026-12-10T07:20:23Z",
       "archived": false,
       "stars": 23
     },
@@ -105,7 +105,7 @@
     },
     "g0v/amis-moedict": {
       "fullName": "g0v/amis-moedict",
-      "pushedAt": "2026-12-07T04:59:15Z",
+      "pushedAt": "2026-12-10T11:54:41Z",
       "archived": false,
       "stars": 22
     },
@@ -135,7 +135,7 @@
     },
     "g0v/civic-talk-hono": {
       "fullName": "g0v/civic-talk-hono",
-      "pushedAt": "2026-12-08T03:41:44Z",
+      "pushedAt": "2026-12-10T05:40:28Z",
       "archived": false,
       "stars": 4
     },
@@ -227,7 +227,7 @@
       "fullName": "g0v/OpenTransLive",
       "pushedAt": "2026-12-05T15:17:47Z",
       "archived": false,
-      "stars": 44
+      "stars": 45
     },
     "g0v/poponfire": {
       "fullName": "g0v/POPonFire",
@@ -321,7 +321,7 @@
     },
     "legendream/timetracker": {
       "fullName": "Legendream/TimeTracker",
-      "pushedAt": "2026-08-21T04:14:55Z",
+      "pushedAt": "2026-12-10T06:02:58Z",
       "archived": false,
       "stars": 2
     },
@@ -375,7 +375,7 @@
     },
     "ronnywang/pcc.g0v.ronny.tw": {
       "fullName": "openfunltd/pcc.g0v.ronny.tw",
-      "pushedAt": "2026-12-08T04:53:54Z",
+      "pushedAt": "2026-12-09T12:46:22Z",
       "archived": false,
       "stars": 39
     },
@@ -425,7 +425,7 @@
       "fullName": "Zaious/ownvoice-meet",
       "pushedAt": "2026-11-25T04:11:07Z",
       "archived": false,
-      "stars": 160
+      "stars": 161
     }
   }
 }
