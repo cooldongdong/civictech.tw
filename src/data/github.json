@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-10T12:52:25.346Z",
+  "syncedAt": "2026-12-14T09:26:16.216Z",
   "repos": {
     "aga3134/commutag": {
       "fullName": "aga3134/CommuTag",
@@ -9,7 +9,7 @@
     },
     "aiobjectives/tttc-light-js": {
       "fullName": "AIObjectives/tttc-light-js",
-      "pushedAt": "2026-12-08T01:17:32Z",
+      "pushedAt": "2026-12-14T09:16:27Z",
       "archived": false,
       "stars": 71
     },
@@ -21,7 +21,7 @@
     },
     "begin0808/course_scheduling_system": {
       "fullName": "begin0808/Course_Scheduling_System",
-      "pushedAt": "2026-12-10T07:20:23Z",
+      "pushedAt": "2026-12-11T03:16:49Z",
       "archived": false,
       "stars": 23
     },
@@ -105,7 +105,7 @@
     },
     "g0v/amis-moedict": {
       "fullName": "g0v/amis-moedict",
-      "pushedAt": "2026-12-10T11:54:41Z",
+      "pushedAt": "2026-12-14T00:44:19Z",
       "archived": false,
       "stars": 22
     },
@@ -135,7 +135,7 @@
     },
     "g0v/civic-talk-hono": {
       "fullName": "g0v/civic-talk-hono",
-      "pushedAt": "2026-12-10T05:40:28Z",
+      "pushedAt": "2026-12-14T06:20:11Z",
       "archived": false,
       "stars": 4
     },
@@ -147,7 +147,7 @@
     },
     "g0v/fact-check-api": {
       "fullName": "g0v/fact-check-api",
-      "pushedAt": "2026-12-05T21:08:16Z",
+      "pushedAt": "2026-12-11T10:53:17Z",
       "archived": false,
       "stars": 4
     },
@@ -207,7 +207,7 @@
     },
     "g0v/moedict.tw": {
       "fullName": "g0v/moedict.tw",
-      "pushedAt": "2026-11-24T12:56:56Z",
+      "pushedAt": "2026-12-12T10:16:04Z",
       "archived": false,
       "stars": 14
     },
@@ -251,7 +251,7 @@
       "fullName": "g0v/tw-rental-house-data",
       "pushedAt": "2026-11-30T23:01:58Z",
       "archived": false,
-      "stars": 178
+      "stars": 179
     },
     "g0v/tw-shift-schedule": {
       "fullName": "g0v/tw-shift-schedule",
@@ -321,7 +321,7 @@
     },
     "legendream/timetracker": {
       "fullName": "Legendream/TimeTracker",
-      "pushedAt": "2026-12-10T06:02:58Z",
+      "pushedAt": "2026-12-10T13:08:00Z",
       "archived": false,
       "stars": 2
     },
@@ -365,7 +365,7 @@
       "fullName": "notoriouslab/doc-cleaner",
       "pushedAt": "2026-08-20T07:19:33Z",
       "archived": false,
-      "stars": 313
+      "stars": 314
     },
     "romanticamaj/promptasy": {
       "fullName": "romanticamaj/promptasy",
@@ -375,15 +375,15 @@
     },
     "ronnywang/pcc.g0v.ronny.tw": {
       "fullName": "openfunltd/pcc.g0v.ronny.tw",
-      "pushedAt": "2026-12-09T12:46:22Z",
+      "pushedAt": "2026-12-11T14:16:21Z",
       "archived": false,
-      "stars": 39
+      "stars": 41
     },
     "ronnywang/twcompany": {
       "fullName": "openfunltd/twcompany",
       "pushedAt": "2026-11-25T09:38:42Z",
       "archived": false,
-      "stars": 178
+      "stars": 179
     },
     "seangau/city-collage": {
       "fullName": "SeanGau/city-collage",
@@ -393,7 +393,7 @@
     },
     "soanseng/rime-phah-taibun": {
       "fullName": "soanseng/rime-phah-taibun",
-      "pushedAt": "2026-12-04T08:40:38Z",
+      "pushedAt": "2026-12-13T09:02:24Z",
       "archived": false,
       "stars": 10
     },
@@ -423,9 +423,9 @@
     },
     "zaious/ownvoice-meet": {
       "fullName": "Zaious/ownvoice-meet",
-      "pushedAt": "2026-11-25T04:11:07Z",
+      "pushedAt": "2026-12-11T13:17:06Z",
       "archived": false,
-      "stars": 161
+      "stars": 164
     }
   }
 }
